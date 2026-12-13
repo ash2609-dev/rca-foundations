@@ -116,13 +116,13 @@ def build_pcm(capture):
     # picklists + values
     pl_rows, plv_rows = [], []
     for key, (code, dev, label, pl_name, cat) in ATTRS.items():
-        pl_rows.append({"DataType": "Text", "Name": pl_name, "Code": pl_name, "Status": "Active"})
+        pl_rows.append({"DataType": "Text", "Name": pl_name, "Status": "Active"})
         for i, v in enumerate(values[key], 1):
             plv_rows.append({
                 "Code": f"{code}:{v}", "DisplayValue": v, "IsDefault": b(v == defaults[key]),
                 "Name": v, "Picklist.Name": pl_name, "Sequence": i, "Status": "Active", "Value": v,
             })
-    files["AttributePicklist.csv"] = csv_text(["DataType", "Description", "Name", "Code", "Status", "UnitOfMeasure.UnitCode"], pl_rows)
+    files["AttributePicklist.csv"] = csv_text(["DataType", "Description", "Name", "Status", "UnitOfMeasure.UnitCode"], pl_rows)
     files["AttributePicklistValue.csv"] = csv_text(
         ["Abbreviation", "Code", "DisplayValue", "IsDefault", "Name", "Picklist.Name", "Sequence", "Status", "Value"], plv_rows)
 
@@ -260,7 +260,7 @@ def build_pcm(capture):
 
 def pcm_export_json():
     q = {
-        "AttributePicklist": ("SELECT Code, DataType, Description, Id, Name, Status, UnitOfMeasureId FROM AttributePicklist ORDER BY Name ASC", "Name"),
+        "AttributePicklist": ("SELECT DataType, Description, Id, Name, Status, UnitOfMeasureId FROM AttributePicklist ORDER BY Name ASC", "Name"),
         "AttributePicklistValue": ("SELECT Abbreviation, Code, DisplayValue, Id, IsDefault, Name, PicklistId, Sequence, Status, Value FROM AttributePicklistValue ORDER BY Code ASC", "Code"),
         "AttributeDefinition": ("SELECT Code, DataType, DefaultHelpText, DefaultValue, Description, DeveloperName, Id, IsActive, IsRequired, Label, Name, PicklistId, SourceSystemIdentifier, UnitOfMeasureId, ValueDescription FROM AttributeDefinition ORDER BY Code ASC", "Code"),
         "AttributeCategory": ("SELECT Code, Description, Id, Name FROM AttributeCategory ORDER BY Code ASC", "Code"),

@@ -1,9 +1,9 @@
-DataType,Description,Name,Code,Status,UnitOfMeasure.UnitCode
-Text,,MBP Screen Size Picklist,MBP Screen Size Picklist,Active,
-Text,,MBP Chip Picklist,MBP Chip Picklist,Active,
-Text,,MBP CPU Cores Picklist,MBP CPU Cores Picklist,Active,
-Text,,MBP GPU Cores Picklist,MBP GPU Cores Picklist,Active,
-Text,,MBP Finish Picklist,MBP Finish Picklist,Active,
-Text,,MBP Display Glass Picklist,MBP Display Glass Picklist,Active,
-Text,,MBP Unified Memory Picklist,MBP Unified Memory Picklist,Active,
-Text,,MBP Storage Picklist,MBP Storage Picklist,Active,
+DataType,Description,Name,Status,UnitOfMeasure.UnitCode
+Text,,MBP Screen Size Picklist,Active,
+Text,,MBP Chip Picklist,Active,
+Text,,MBP CPU Cores Picklist,Active,
+Text,,MBP GPU Cores Picklist,Active,
+Text,,MBP Finish Picklist,Active,
+Text,,MBP Display Glass Picklist,Active,
+Text,,MBP Unified Memory Picklist,Active,
+Text,,MBP Storage Picklist,Active,

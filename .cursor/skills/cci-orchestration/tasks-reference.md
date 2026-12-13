@@ -3,7 +3,7 @@
 > **Auto-generated** by `scripts/ai/generate_cci_reference.py` from `cumulusci.yml`.  
 > Do not edit manually — re-run the script after changing `cumulusci.yml`.
 
-**281 tasks** across **9 groups**.
+**283 tasks** across **9 groups**.
 
 **Options** lists the defaults `cumulusci.yml` sets. Every option a task takes, and which are required: `cci task info <task>`.
 
@@ -862,7 +862,7 @@
 
 ## Revenue Lifecycle Management
 
-*191 task(s)*
+*193 task(s)*
 
 ### `activate_agents`
 
@@ -2496,6 +2496,30 @@
 **Options:**
 
 - `pathtoexportjson`: `datasets/sfdmu/configurator-flow`
+
+---
+
+### `insert_mbp_pcm_data`
+
+**Description:** Insert MacBook Pro PROLED XDR catalog, classifications, attributes and configurable bundle (opt-in demo, see docs/features/macbook-pro-proled-xdr-model.md)
+
+**Class:** `tasks.rlm_sfdmu.LoadSFDMUData`
+
+**Options:**
+
+- `pathtoexportjson`: `datasets/sfdmu/mbp/en-US/mbp-pcm`
+
+---
+
+### `insert_mbp_pricing_data`
+
+**Description:** Insert MacBook Pro PROLED XDR illustrative base prices and attribute-based adjustments (NOT Apple prices). Refresh decision tables after loading.
+
+**Class:** `tasks.rlm_sfdmu.LoadSFDMUData`
+
+**Options:**
+
+- `pathtoexportjson`: `datasets/sfdmu/mbp/en-US/mbp-pricing`
 
 ---
 
