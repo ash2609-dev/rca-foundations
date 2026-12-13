@@ -1,0 +1,67 @@
+{
+  "_comment": "Source of truth for which MacBook Pro PROLED XDR configurations are valid. Captured from public Apple pages; see docs/features/macbook-pro-proled-xdr-model.md. NO PRICES were retrievable (the configurator's option and price panels are rendered client-side), so none are recorded here.",
+  "capture": {
+    "date": "2026-12-13",
+    "region": "United States store (English)",
+    "pages": [
+      "https://www.apple.com/shop/buy-mac/macbook-pro-proled-xdr",
+      "https://www.apple.com/shop/buy-mac/macbook-pro",
+      "https://www.apple.com/macbook-pro/specs/",
+      "https://www.apple.com/macbook-pro/"
+    ],
+    "method": "Server-rendered HTML read; presets from the two buy pages, chip/memory/storage constraints from the tech-specs page.",
+    "prices_captured": false,
+    "unverified": [
+      "Per-option price deltas (memory, storage, display glass, chip/CPU/GPU upgrades)",
+      "Default memory/storage labels (inferred from preset titles only)",
+      "Whether finish (Space Black / Silver) is available on every silicon configuration (the buy page lists it on every preset it shows)"
+    ]
+  },
+  "attributes": {
+    "screen_size": ["14-inch", "16-inch"],
+    "chip": ["M5 Pro", "M5 Max"],
+    "cpu_cores": ["15-core", "18-core"],
+    "gpu_cores": ["16-core", "20-core", "32-core", "40-core"],
+    "finish": ["Space Black", "Silver"],
+    "display_glass": ["Standard", "Nano-texture"],
+    "unified_memory": ["24GB", "36GB", "48GB", "64GB", "128GB"],
+    "storage": ["1TB", "2TB", "4TB", "8TB"]
+  },
+  "defaults": {
+    "screen_size": "14-inch",
+    "chip": "M5 Pro",
+    "cpu_cores": "15-core",
+    "gpu_cores": "16-core",
+    "finish": "Space Black",
+    "display_glass": "Standard",
+    "unified_memory": "24GB",
+    "storage": "1TB"
+  },
+  "silicon": [
+    {"chip": "M5 Pro", "cpu_cores": "15-core", "gpu_cores": "16-core", "memory_by_screen": {"14-inch": ["24GB", "48GB"]}, "storage": ["1TB", "2TB", "4TB"]},
+    {"chip": "M5 Pro", "cpu_cores": "18-core", "gpu_cores": "20-core", "memory_by_screen": {"14-inch": ["24GB", "48GB", "64GB"], "16-inch": ["24GB", "48GB", "64GB"]}, "storage": ["1TB", "2TB", "4TB"]},
+    {"chip": "M5 Max", "cpu_cores": "18-core", "gpu_cores": "32-core", "memory_by_screen": {"14-inch": ["36GB"], "16-inch": ["36GB"]}, "storage": ["2TB", "4TB", "8TB"]},
+    {"chip": "M5 Max", "cpu_cores": "18-core", "gpu_cores": "40-core", "memory_by_screen": {"14-inch": ["48GB", "64GB", "128GB"], "16-inch": ["48GB", "64GB", "128GB"]}, "storage": ["2TB", "4TB", "8TB"]}
+  ],
+  "power_adapter_in_box": [
+    {"sku": "MBP-PWR-70W", "watts": 70, "when": {"screen_size": ["14-inch"], "chip": ["M5 Pro"], "cpu_cores": ["15-core"]}},
+    {"sku": "MBP-PWR-96W", "watts": 96, "when": {"screen_size": ["14-inch"], "any_of": [{"chip": ["M5 Pro"], "cpu_cores": ["18-core"]}, {"chip": ["M5 Max"]}]}},
+    {"sku": "MBP-PWR-140W", "watts": 140, "when": {"screen_size": ["16-inch"]}}
+  ],
+  "presets_on_proled_page": [
+    {"n": 1, "screen_size": "14-inch", "finish": "Space Black", "display_glass": "Nano-texture", "chip": "M5 Pro", "cpu_cores": "15-core", "gpu_cores": "16-core", "unified_memory": "24GB", "storage": "1TB"},
+    {"n": 2, "screen_size": "16-inch", "finish": "Space Black", "display_glass": "Standard", "chip": "M5 Pro", "cpu_cores": "18-core", "gpu_cores": "20-core", "unified_memory": "48GB", "storage": "1TB"},
+    {"n": 3, "screen_size": "16-inch", "finish": "Silver", "display_glass": "Standard", "chip": "M5 Max", "cpu_cores": "18-core", "gpu_cores": "32-core", "unified_memory": "36GB", "storage": "2TB"},
+    {"n": 4, "screen_size": "14-inch", "finish": "Space Black", "display_glass": "Standard", "chip": "M5 Pro", "cpu_cores": "18-core", "gpu_cores": "20-core", "unified_memory": "48GB", "storage": "1TB"},
+    {"n": 5, "screen_size": "16-inch", "finish": "Space Black", "display_glass": "Standard", "chip": "M5 Pro", "cpu_cores": "18-core", "gpu_cores": "20-core", "unified_memory": "24GB", "storage": "1TB"},
+    {"n": 6, "screen_size": "14-inch", "finish": "Space Black", "display_glass": "Standard", "chip": "M5 Pro", "cpu_cores": "15-core", "gpu_cores": "16-core", "unified_memory": "24GB", "storage": "1TB"},
+    {"n": 7, "screen_size": "14-inch", "finish": "Silver", "display_glass": "Standard", "chip": "M5 Pro", "cpu_cores": "15-core", "gpu_cores": "16-core", "unified_memory": "24GB", "storage": "1TB"},
+    {"n": 8, "screen_size": "16-inch", "finish": "Silver", "display_glass": "Standard", "chip": "M5 Max", "cpu_cores": "18-core", "gpu_cores": "40-core", "unified_memory": "48GB", "storage": "2TB"},
+    {"n": 9, "screen_size": "14-inch", "finish": "Silver", "display_glass": "Standard", "chip": "M5 Pro", "cpu_cores": "18-core", "gpu_cores": "20-core", "unified_memory": "48GB", "storage": "1TB"},
+    {"n": 10, "screen_size": "16-inch", "finish": "Space Black", "display_glass": "Standard", "chip": "M5 Max", "cpu_cores": "18-core", "gpu_cores": "40-core", "unified_memory": "48GB", "storage": "2TB"},
+    {"n": 11, "screen_size": "16-inch", "finish": "Space Black", "display_glass": "Standard", "chip": "M5 Max", "cpu_cores": "18-core", "gpu_cores": "32-core", "unified_memory": "36GB", "storage": "2TB"},
+    {"n": 12, "screen_size": "14-inch", "finish": "Space Black", "display_glass": "Standard", "chip": "M5 Max", "cpu_cores": "18-core", "gpu_cores": "32-core", "unified_memory": "36GB", "storage": "2TB"},
+    {"n": 13, "screen_size": "14-inch", "finish": "Silver", "display_glass": "Standard", "chip": "M5 Max", "cpu_cores": "18-core", "gpu_cores": "32-core", "unified_memory": "36GB", "storage": "2TB"},
+    {"n": 14, "screen_size": "16-inch", "finish": "Silver", "display_glass": "Standard", "chip": "M5 Pro", "cpu_cores": "18-core", "gpu_cores": "20-core", "unified_memory": "24GB", "storage": "1TB"}
+  ]
+}

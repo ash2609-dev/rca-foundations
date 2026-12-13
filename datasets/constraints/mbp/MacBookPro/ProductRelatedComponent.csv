@@ -1,0 +1,11 @@
+Id,Name,ParentProductId,ParentProduct.Name,ChildProductId,ChildProduct.Name,ChildProductClassificationId,ChildProductClassification.Name,ProductRelationshipTypeId,ProductRelationshipType.Name,Sequence
+0dSMBP000000001,PRC-MBP-000001,01tMBP000000001,MacBook Pro with PROLED XDR Display,01tMBP000000002,Screen Size Premium,,,0yoMBP000000001,Bundle to Bundle Component Relationship,10
+0dSMBP000000002,PRC-MBP-000002,01tMBP000000001,MacBook Pro with PROLED XDR Display,01tMBP000000003,Chip Premium,,,0yoMBP000000001,Bundle to Bundle Component Relationship,20
+0dSMBP000000003,PRC-MBP-000003,01tMBP000000001,MacBook Pro with PROLED XDR Display,01tMBP000000004,CPU Cores Premium,,,0yoMBP000000001,Bundle to Bundle Component Relationship,30
+0dSMBP000000004,PRC-MBP-000004,01tMBP000000001,MacBook Pro with PROLED XDR Display,01tMBP000000005,GPU Cores Premium,,,0yoMBP000000001,Bundle to Bundle Component Relationship,40
+0dSMBP000000005,PRC-MBP-000005,01tMBP000000001,MacBook Pro with PROLED XDR Display,01tMBP000000006,Unified Memory Premium,,,0yoMBP000000001,Bundle to Bundle Component Relationship,50
+0dSMBP000000006,PRC-MBP-000006,01tMBP000000001,MacBook Pro with PROLED XDR Display,01tMBP000000007,Storage Premium,,,0yoMBP000000001,Bundle to Bundle Component Relationship,60
+0dSMBP000000007,PRC-MBP-000007,01tMBP000000001,MacBook Pro with PROLED XDR Display,01tMBP000000008,Display Glass Premium,,,0yoMBP000000001,Bundle to Bundle Component Relationship,70
+0dSMBP000000008,PRC-MBP-000008,01tMBP000000001,MacBook Pro with PROLED XDR Display,01tMBP000000010,70W USB-C Power Adapter,,,0yoMBP000000001,Bundle to Bundle Component Relationship,80
+0dSMBP000000009,PRC-MBP-000009,01tMBP000000001,MacBook Pro with PROLED XDR Display,01tMBP000000011,96W USB-C Power Adapter,,,0yoMBP000000001,Bundle to Bundle Component Relationship,90
+0dSMBP000000010,PRC-MBP-000010,01tMBP000000001,MacBook Pro with PROLED XDR Display,01tMBP000000012,140W USB-C Power Adapter,,,0yoMBP000000001,Bundle to Bundle Component Relationship,100
