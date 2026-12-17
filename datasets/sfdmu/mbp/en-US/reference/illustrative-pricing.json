@@ -1,0 +1,27 @@
+{
+  "_comment": "ILLUSTRATIVE PRICES ONLY. These are NOT Apple prices: the Apple configurator's prices could not be retrieved (client-side rendered). They are round demonstration numbers in USD so that base + attribute premiums = final price can be shown. Replace with a verified price list before any real use.",
+  "currency": "USD",
+  "label": "ILLUSTRATIVE - not official Apple pricing",
+  "base": {
+    "sku": "MBP-PROLED-XDR",
+    "unit_price": 2000.00,
+    "meaning": "14-inch, M5 Pro 15-core CPU / 16-core GPU, 24GB, 1TB, Standard glass. Every attribute's default value is included in this price (no adjustment row)."
+  },
+  "premiums": {
+    "screen_size": {"16-inch": 400},
+    "chip": {"M5 Max": 600},
+    "cpu_cores": {"18-core": 200},
+    "gpu_cores": {"20-core": 200, "32-core": 300, "40-core": 600},
+    "unified_memory": {"36GB": 200, "48GB": 400, "64GB": 800, "128GB": 1800},
+    "storage": {"2TB": 200, "4TB": 600, "8TB": 1400},
+    "display_glass": {"Nano-texture": 150},
+    "finish": {}
+  },
+  "no_double_count_rules": [
+    "chip = silicon tier step only (Pro to Max); core-count steps are priced only on cpu_cores and gpu_cores",
+    "cpu_cores and gpu_cores are measured from the lowest core count (15-core / 16-core), never from the chip's own minimum",
+    "memory and storage are measured from the global baseline (24GB / 1TB), so a Max's mandatory 36GB / 2TB carries the memory and storage steps and nothing else does",
+    "finish has no price dimension",
+    "each premium lives on exactly one price-component product with exactly one price-impacting attribute"
+  ]
+}

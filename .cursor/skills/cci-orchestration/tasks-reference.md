@@ -3,7 +3,7 @@
 > **Auto-generated** by `scripts/ai/generate_cci_reference.py` from `cumulusci.yml`.  
 > Do not edit manually — re-run the script after changing `cumulusci.yml`.
 
-**281 tasks** across **9 groups**.
+**284 tasks** across **9 groups**.
 
 **Options** lists the defaults `cumulusci.yml` sets. Every option a task takes, and which are required: `cci task info <task>`.
 
@@ -862,7 +862,7 @@
 
 ## Revenue Lifecycle Management
 
-*191 task(s)*
+*194 task(s)*
 
 ### `activate_agents`
 
@@ -1857,6 +1857,18 @@
 
 ---
 
+### `deploy_post_mbp_loader`
+
+**Description:** Deploy the Product CSV Loader (Apex, LWC, app page, tab, Product CSV Loader app and the RLM_ProductCsvLoader permission set). Opt-in; assign the permission set to users who load catalog and pricing CSVs.
+
+**Class:** `cumulusci.tasks.salesforce.Deploy`
+
+**Options:**
+
+- `path`: `unpackaged/post_mbp_loader`
+
+---
+
 ### `deploy_post_mcp`
 
 **Description:** Deploy the MCP client identity — the RLM_McpClient External Client Application (5 components: app, global OAuth settings, OAuth settings, and the two policy sets). Needed by every MCP setup, with or without the custom server.
@@ -2496,6 +2508,30 @@
 **Options:**
 
 - `pathtoexportjson`: `datasets/sfdmu/configurator-flow`
+
+---
+
+### `insert_mbp_pcm_data`
+
+**Description:** Insert MacBook Pro PROLED XDR catalog, classifications, attributes and configurable bundle (opt-in demo, see docs/features/macbook-pro-proled-xdr-model.md)
+
+**Class:** `tasks.rlm_sfdmu.LoadSFDMUData`
+
+**Options:**
+
+- `pathtoexportjson`: `datasets/sfdmu/mbp/en-US/mbp-pcm`
+
+---
+
+### `insert_mbp_pricing_data`
+
+**Description:** Insert MacBook Pro PROLED XDR illustrative base prices and attribute-based adjustments (NOT Apple prices). Refresh decision tables after loading.
+
+**Class:** `tasks.rlm_sfdmu.LoadSFDMUData`
+
+**Options:**
+
+- `pathtoexportjson`: `datasets/sfdmu/mbp/en-US/mbp-pricing`
 
 ---
 

@@ -1,0 +1,12 @@
+BasedOn.Code,CanRamp,ConfigureDuringSale,Description,DisplayUrl,Family,IsActive,IsAssetizable,IsSoldOnlyWithOtherProds,Name,ProductCode,QuantityUnitOfMeasure,SpecificationType,StockKeepingUnit,Type,UnitOfMeasure.UnitCode
+PC-MBP-PROLED,false,Allowed,Configurable MacBook Pro with PROLED XDR display. Price = base price + attribute-driven premiums.,,Hardware,true,true,false,MacBook Pro with PROLED XDR Display,MBP-PROLED-XDR,,,MBP-PROLED-XDR,Bundle,
+PC-MBP-PRC-SCREEN,false,,Pricing component: carries the Screen Size premium via a price-impacting attribute.,,Hardware,true,true,true,Screen Size Premium,MBP-PRC-SCREEN,,,MBP-PRC-SCREEN,,
+PC-MBP-PRC-CHIP,false,,Pricing component: carries the Chip premium via a price-impacting attribute.,,Hardware,true,true,true,Chip Premium,MBP-PRC-CHIP,,,MBP-PRC-CHIP,,
+PC-MBP-PRC-CPU,false,,Pricing component: carries the CPU Cores premium via a price-impacting attribute.,,Hardware,true,true,true,CPU Cores Premium,MBP-PRC-CPU,,,MBP-PRC-CPU,,
+PC-MBP-PRC-GPU,false,,Pricing component: carries the GPU Cores premium via a price-impacting attribute.,,Hardware,true,true,true,GPU Cores Premium,MBP-PRC-GPU,,,MBP-PRC-GPU,,
+PC-MBP-PRC-MEMORY,false,,Pricing component: carries the Unified Memory premium via a price-impacting attribute.,,Hardware,true,true,true,Unified Memory Premium,MBP-PRC-MEMORY,,,MBP-PRC-MEMORY,,
+PC-MBP-PRC-STORAGE,false,,Pricing component: carries the Storage premium via a price-impacting attribute.,,Hardware,true,true,true,Storage Premium,MBP-PRC-STORAGE,,,MBP-PRC-STORAGE,,
+PC-MBP-PRC-GLASS,false,,Pricing component: carries the Display Glass premium via a price-impacting attribute.,,Hardware,true,true,true,Display Glass Premium,MBP-PRC-GLASS,,,MBP-PRC-GLASS,,
+,false,,Power adapter included in the box (price included in the base price).,,Hardware,true,true,true,70W USB-C Power Adapter,MBP-PWR-70W,,,MBP-PWR-70W,,
+,false,,Power adapter included in the box (price included in the base price).,,Hardware,true,true,true,96W USB-C Power Adapter,MBP-PWR-96W,,,MBP-PWR-96W,,
+,false,,Power adapter included in the box (price included in the base price).,,Hardware,true,true,true,140W USB-C Power Adapter,MBP-PWR-140W,,,MBP-PWR-140W,,

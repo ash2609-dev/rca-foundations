@@ -1,0 +1,11 @@
+Code,Name,ParentProductClassification.Code,Status
+PC-MBP-LAPTOP,Laptop,,Active
+PC-MBP-APPLE-MBP,Apple MacBook Pro,PC-MBP-LAPTOP,Active
+PC-MBP-PROLED,MacBook Pro PROLED XDR,PC-MBP-APPLE-MBP,Active
+PC-MBP-PRC-SCREEN,Screen Size Premium,,Active
+PC-MBP-PRC-CHIP,Chip Premium,,Active
+PC-MBP-PRC-CPU,CPU Cores Premium,,Active
+PC-MBP-PRC-GPU,GPU Cores Premium,,Active
+PC-MBP-PRC-MEMORY,Unified Memory Premium,,Active
+PC-MBP-PRC-STORAGE,Storage Premium,,Active
+PC-MBP-PRC-GLASS,Display Glass Premium,,Active

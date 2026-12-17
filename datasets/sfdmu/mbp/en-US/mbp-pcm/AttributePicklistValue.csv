@@ -1,0 +1,24 @@
+Abbreviation,Code,DisplayValue,IsDefault,Name,Picklist.Name,Sequence,Status,Value
+,ATTR-MBP-SCREEN:14-inch,14-inch,true,14-inch,MBP Screen Size Picklist,1,Active,14-inch
+,ATTR-MBP-SCREEN:16-inch,16-inch,false,16-inch,MBP Screen Size Picklist,2,Active,16-inch
+,ATTR-MBP-CHIP:M5 Pro,M5 Pro,true,M5 Pro,MBP Chip Picklist,1,Active,M5 Pro
+,ATTR-MBP-CHIP:M5 Max,M5 Max,false,M5 Max,MBP Chip Picklist,2,Active,M5 Max
+,ATTR-MBP-CPU:15-core,15-core,true,15-core,MBP CPU Cores Picklist,1,Active,15-core
+,ATTR-MBP-CPU:18-core,18-core,false,18-core,MBP CPU Cores Picklist,2,Active,18-core
+,ATTR-MBP-GPU:16-core,16-core,true,16-core,MBP GPU Cores Picklist,1,Active,16-core
+,ATTR-MBP-GPU:20-core,20-core,false,20-core,MBP GPU Cores Picklist,2,Active,20-core
+,ATTR-MBP-GPU:32-core,32-core,false,32-core,MBP GPU Cores Picklist,3,Active,32-core
+,ATTR-MBP-GPU:40-core,40-core,false,40-core,MBP GPU Cores Picklist,4,Active,40-core
+,ATTR-MBP-FINISH:Space Black,Space Black,true,Space Black,MBP Finish Picklist,1,Active,Space Black
+,ATTR-MBP-FINISH:Silver,Silver,false,Silver,MBP Finish Picklist,2,Active,Silver
+,ATTR-MBP-GLASS:Standard,Standard,true,Standard,MBP Display Glass Picklist,1,Active,Standard
+,ATTR-MBP-GLASS:Nano-texture,Nano-texture,false,Nano-texture,MBP Display Glass Picklist,2,Active,Nano-texture
+,ATTR-MBP-MEMORY:24GB,24GB,true,24GB,MBP Unified Memory Picklist,1,Active,24GB
+,ATTR-MBP-MEMORY:36GB,36GB,false,36GB,MBP Unified Memory Picklist,2,Active,36GB
+,ATTR-MBP-MEMORY:48GB,48GB,false,48GB,MBP Unified Memory Picklist,3,Active,48GB
+,ATTR-MBP-MEMORY:64GB,64GB,false,64GB,MBP Unified Memory Picklist,4,Active,64GB
+,ATTR-MBP-MEMORY:128GB,128GB,false,128GB,MBP Unified Memory Picklist,5,Active,128GB
+,ATTR-MBP-STORAGE:1TB,1TB,true,1TB,MBP Storage Picklist,1,Active,1TB
+,ATTR-MBP-STORAGE:2TB,2TB,false,2TB,MBP Storage Picklist,2,Active,2TB
+,ATTR-MBP-STORAGE:4TB,4TB,false,4TB,MBP Storage Picklist,3,Active,4TB
+,ATTR-MBP-STORAGE:8TB,8TB,false,8TB,MBP Storage Picklist,4,Active,8TB

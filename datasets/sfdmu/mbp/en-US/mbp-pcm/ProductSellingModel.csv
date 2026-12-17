@@ -1,0 +1,2 @@
+$$Name$SellingModelType,DoesAutoRenewAssetByDefault,Name,PricingTerm,PricingTermUnit,SellingModelType,Status
+One Time;OneTime,false,One Time,,,OneTime,Active

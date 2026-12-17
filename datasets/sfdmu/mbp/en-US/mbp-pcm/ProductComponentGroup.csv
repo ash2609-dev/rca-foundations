@@ -1,0 +1,3 @@
+Code,Description,MaxBundleComponents,MinBundleComponents,Name,ParentGroup.Code,ParentProduct.StockKeepingUnit,Sequence
+PCG-MBP-PRICING,"Attribute-priced premium lines, one per pricing dimension.",,,Configuration Pricing,,MBP-PROLED-XDR,10
+PCG-MBP-POWER,"Power adapter in the box, chosen by the configuration.",1,1,Power Adapter,,MBP-PROLED-XDR,20

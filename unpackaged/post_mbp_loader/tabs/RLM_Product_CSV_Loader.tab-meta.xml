@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomTab xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Product CSV Loader app page (rlmProductCsvLoader). Visible to users holding RLM_ProductCsvLoader.</description>
+    <flexiPage>RLM_Product_CSV_Loader</flexiPage>
+    <label>Product CSV Loader</label>
+    <motif>Custom20: Presentation</motif>
+</CustomTab>
