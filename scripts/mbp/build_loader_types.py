@@ -39,6 +39,23 @@ LABELS = {
 }
 
 
+# Dashboard cards, in the order to work through them: (section, one-line summary, objects in load order).
+SECTIONS = [
+    ("Foundation", "Attributes and their allowed values. Load these first.",
+     ["AttributePicklist", "AttributePicklistValue", "AttributeDefinition", "AttributeCategory", "AttributeCategoryAttribute"]),
+    ("Product Management", "Classifications, products and how they are sold.",
+     ["ProductClassification", "ProductClassificationAttr", "Product2", "ProductSellingModel", "ProductSellingModelOption"]),
+    ("Bundles", "Which components make up a bundle product.",
+     ["ProductRelationshipType", "ProductComponentGroup", "ProductRelatedComponent"]),
+    ("Catalog", "Catalogs, categories and the products in them.",
+     ["ProductCatalog", "ProductCategory", "ProductCategoryProduct"]),
+    ("Pricing Rules", "Attribute-based price adjustments.",
+     ["AttributeBasedAdjRule", "AttributeAdjustmentCondition", "AttributeBasedAdjustment"]),
+    ("Prices", "Base prices in the Standard Price Book.", ["PricebookEntry"]),
+]
+SECTION_OF = {obj: (i + 1, name, summary) for i, (name, summary, objs) in enumerate(SECTIONS) for obj in objs}
+
+
 def label(obj):
     if obj in LABELS:
         return LABELS[obj]
@@ -59,6 +76,7 @@ def types():
             with open(plan / f"{obj}.csv", newline="") as fh:
                 header = next(csv.reader(fh))
             order += 1
+            section_order, section, summary = SECTION_OF[obj]
             out.append({
                 "key": obj,
                 "label": label(obj),
@@ -68,7 +86,12 @@ def types():
                 "keyColumns": o["externalId"].split(";"),
                 "headers": header,
                 "fileName": f"{obj}.csv",
+                "section": section,
+                "sectionOrder": section_order,
+                "summary": summary,
             })
+    placed = {o for _, _, objs in SECTIONS for o in objs}
+    assert placed == {t["key"] for t in out}, f"sections out of step with the plans: {placed ^ {t['key'] for t in out}}"
     return out
 
 

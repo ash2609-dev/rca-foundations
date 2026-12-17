@@ -1,51 +1,25 @@
 /**
  * rlmProductCsvLoader.js
  *
- * Business users create and update catalog and pricing records from CSV files. The flow is:
- *   1. choose what the file contains (an upload type),
- *   2. choose the file; it is checked against that type in the browser,
- *   3. "Check with Salesforce" is a dry run that resolves lookups and reports what would be created or updated,
- *   4. "Load records" writes, only after a clean dry run.
- * Upload types and their columns come from Apex, which generates them from the SFDMU plans, so the
- * browser, the server and the data files share one definition.
+ * Dashboard for loading the product model from CSV files. Upload types are grouped into numbered cards
+ * (Foundation, Product Management, Bundles, Catalog, Pricing Rules, Prices) in the order they should be
+ * loaded. Choosing a type opens it in a tab; each tab is an rlmProductCsvUploader that keeps its own file
+ * and results while the user moves between tabs. A type is ticked once something has been loaded for it in
+ * this session. Types and their columns come from Apex, generated from the SFDMU plans.
  */
 import { LightningElement, wire } from 'lwc';
-import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import getUploadTypes from '@salesforce/apex/RLM_ProductCsvLoaderController.getUploadTypes';
-import processCsv from '@salesforce/apex/RLM_ProductCsvLoaderController.processCsv';
-import { validateFile, buildTemplate, userColumns } from './csvTools';
+import { buildTemplate, downloadCsv } from 'c/csvTools';
 
-const RESULT_COLUMNS = [
-    {
-        label: 'Row',
-        fieldName: 'rowNumber',
-        type: 'number',
-        initialWidth: 70,
-        cellAttributes: { alignment: 'left' }
-    },
-    { label: 'Result', fieldName: 'action', type: 'text', initialWidth: 110 },
-    { label: 'Message', fieldName: 'message', type: 'text', wrapText: true },
-    {
-        label: 'Record',
-        fieldName: 'recordUrl',
-        type: 'url',
-        typeAttributes: { label: { fieldName: 'recordId' }, target: '_blank' }
-    }
-];
+const DASHBOARD = 'dashboard';
 
 export default class RlmProductCsvLoader extends LightningElement {
     types = [];
     typesError;
-    selectedKey;
-    fileName;
-    validation;
-    dryRun;
-    loadResult;
-    isBusy = false;
-    errorsOnly = false;
-    resultColumns = RESULT_COLUMNS;
-    _fileText;
-    _fileSize = 0;
+    searchTerm = '';
+    openKeys = [];
+    activeKey = DASHBOARD;
+    loadedKeys = [];
 
     @wire(getUploadTypes)
     wiredTypes({ data, error }) {
@@ -58,331 +32,138 @@ export default class RlmProductCsvLoader extends LightningElement {
         }
     }
 
-    // ─── Type selection ─────────────────────────────────────────────────
+    // ─── Dashboard ──────────────────────────────────────────────────────
 
-    get typeOptions() {
-        return this.types.map((t) => ({
-            label: t.sequence + '. ' + t.label + ' (' + t.phase + ')',
-            value: t.key
-        }));
+    get showDashboard() {
+        return this.activeKey === DASHBOARD;
     }
 
-    get selectedType() {
-        return this.types.find((t) => t.key === this.selectedKey);
+    get dashboardPanelClass() {
+        return this.showDashboard ? 'panel' : 'panel panel-hidden';
     }
 
-    get hasType() {
-        return !!this.selectedType;
-    }
-
-    get noType() {
-        return !this.hasType;
-    }
-
-    get typeSummary() {
-        const t = this.selectedType;
-        return t ? 'Records are matched on ' + t.keyColumns.join(', ') + '. Matching records are updated, new ones are created.' : '';
-    }
-
-    get columnPills() {
-        const t = this.selectedType;
-        if (!t) {
-            return [];
-        }
-        const keyBases = t.keyColumns.map((k) => (k.includes('.') ? k.split('.')[0] + '.' : k));
-        return userColumns(t).map((c) => ({
-            name: c,
-            isKey: t.keyColumns.includes(c) || keyBases.some((b) => b.endsWith('.') && c.startsWith(b)),
-            cls: 'column-pill'
-        }));
-    }
-
-    handleTypeChange(event) {
-        this.selectedKey = event.detail.value;
-        this.resetFile();
-    }
-
-    handleDownloadTemplate() {
-        const t = this.selectedType;
-        if (!t) {
-            return;
-        }
-        const link = document.createElement('a');
-        link.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(buildTemplate(t));
-        link.download = t.fileName;
-        link.click();
-    }
-
-    // ─── File selection and client-side validation ──────────────────────
-
-    handleFileChange(event) {
-        const file = event.target.files && event.target.files[0];
-        this.dryRun = undefined;
-        this.loadResult = undefined;
-        if (!file) {
-            this.resetFile();
-            return;
-        }
-        this.fileName = file.name;
-        this._fileSize = file.size;
-        const reader = new FileReader();
-        reader.onload = () => {
-            this._fileText = String(reader.result || '');
-            this.runClientValidation();
-        };
-        reader.onerror = () => {
-            console.error('FileReader failed', reader.error);
-            this._fileText = '';
-            this.validation = {
-                passed: false,
-                suggestion: '',
-                checks: [
-                    {
-                        id: 'read',
-                        label: 'File can be read',
-                        passed: false,
-                        detail: 'The browser could not read this file. Try saving it again.'
-                    }
-                ]
-            };
-        };
-        reader.readAsText(file);
-    }
-
-    runClientValidation() {
-        const t = this.selectedType;
-        if (!t) {
-            return;
-        }
-        this.validation = validateFile({ name: this.fileName, size: this._fileSize, text: this._fileText }, t, this.types);
-    }
-
-    resetFile() {
-        this.fileName = undefined;
-        this.validation = undefined;
-        this.dryRun = undefined;
-        this.loadResult = undefined;
-        this._fileText = undefined;
-        this._fileSize = 0;
-        const input = this.template.querySelector('lightning-input[data-id="file"]');
-        if (input) {
-            input.value = null;
-        }
-    }
-
-    handleReset() {
-        this.selectedKey = undefined;
-        this.resetFile();
-    }
-
-    get hasFile() {
-        return !!this.fileName;
-    }
-
-    get checks() {
-        return ((this.validation && this.validation.checks) || []).map((c) => ({
-            ...c,
-            iconName: c.passed ? 'utility:success' : 'utility:error',
-            iconVariant: c.passed ? 'success' : 'error',
-            iconText: c.passed ? 'Passed' : 'Failed',
-            itemClass: c.passed ? 'check-item' : 'check-item check-item-failed'
-        }));
-    }
-
-    get clientPassed() {
-        return !!(this.validation && this.validation.passed);
-    }
-
-    get clientFailed() {
-        return !!this.validation && !this.validation.passed;
-    }
-
-    get suggestion() {
-        return (this.validation && this.validation.suggestion) || '';
-    }
-
-    get previewColumns() {
-        const v = this.validation;
-        return v && v.header
-            ? v.header
-                  .filter((h) => !h.startsWith('$$'))
-                  .slice(0, 8)
-                  .map((h) => ({ label: h, fieldName: h, type: 'text' }))
-            : [];
-    }
-
-    get previewRows() {
-        const v = this.validation;
-        if (!v || !v.passed) {
-            return [];
-        }
-        return v.rows.slice(0, 5).map((r, i) => {
-            const o = { id: 'r' + i };
-            v.header.forEach((h, idx) => {
-                o[h] = r[idx];
-            });
-            return o;
+    get sections() {
+        const term = this.searchTerm.trim().toLowerCase();
+        const bySection = new Map();
+        this.types.forEach((t) => {
+            if (!bySection.has(t.section)) {
+                bySection.set(t.section, { name: t.section, order: t.sectionOrder, summary: t.summary, types: [] });
+            }
+            bySection.get(t.section).types.push(t);
         });
+        return Array.from(bySection.values())
+            .sort((a, b) => a.order - b.order)
+            .map((s) => {
+                const sorted = s.types.slice().sort((a, b) => a.sequence - b.sequence);
+                const loaded = sorted.filter((t) => this.loadedKeys.includes(t.key)).length;
+                const rows = sorted
+                    .filter((t) => !term || t.label.toLowerCase().includes(term) || s.name.toLowerCase().includes(term))
+                    .map((t) => {
+                        const isLoaded = this.loadedKeys.includes(t.key);
+                        return {
+                            key: t.key,
+                            label: t.label,
+                            isLoaded,
+                            rowClass: isLoaded ? 'type-row type-row-loaded' : 'type-row',
+                            openLabel: 'Upload ' + t.label,
+                            templateLabel: 'Download blank ' + t.label + ' template',
+                            loadedText: isLoaded ? 'Loaded in this session' : ''
+                        };
+                    });
+                return {
+                    name: s.name,
+                    order: s.order,
+                    summary: s.summary,
+                    rows,
+                    progress: loaded + ' of ' + sorted.length + ' loaded',
+                    done: loaded === sorted.length,
+                    badgeClass: loaded === sorted.length ? 'badge badge-done' : 'badge'
+                };
+            })
+            .filter((s) => s.rows.length > 0);
     }
 
-    get previewNote() {
-        const v = this.validation;
-        return v && v.passed ? 'First ' + Math.min(5, v.rows.length) + ' of ' + v.rows.length + ' rows, first 8 columns.' : '';
+    get hasSections() {
+        return this.sections.length > 0;
     }
 
-    // ─── Server dry run and load ────────────────────────────────────────
-
-    get canCheck() {
-        return this.clientPassed && !this.isBusy && !this.loadResult;
+    get noMatches() {
+        return this.types.length > 0 && !this.hasSections;
     }
 
-    get checkDisabled() {
-        return !this.canCheck;
+    handleSearch(event) {
+        this.searchTerm = event.target.value || '';
     }
 
-    get canLoad() {
-        return !!this.dryRun && this.dryRun.ok && !this.isBusy && !this.loadResult;
+    handleOpen(event) {
+        const key = event.currentTarget.dataset.key;
+        if (!this.openKeys.includes(key)) {
+            this.openKeys = [...this.openKeys, key];
+        }
+        this.activeKey = key;
     }
 
-    get loadDisabled() {
-        return !this.canLoad;
+    handleTemplate(event) {
+        const type = this.types.find((t) => t.key === event.currentTarget.dataset.key);
+        if (type) {
+            downloadCsv(type.fileName, buildTemplate(type));
+        }
     }
 
-    async handleCheck() {
-        await this.run(true);
-    }
+    // ─── Tabs ───────────────────────────────────────────────────────────
 
-    async handleLoad() {
-        await this.run(false);
-    }
-
-    async run(dry) {
-        this.isBusy = true;
-        try {
-            const result = await processCsv({
-                typeKey: this.selectedKey,
-                csvText: this._fileText,
-                dryRun: dry
+    get tabs() {
+        const dash = {
+            key: DASHBOARD,
+            label: 'Dashboard',
+            closable: false,
+            selected: this.showDashboard,
+            tabClass: this.showDashboard ? 'tab tab-selected' : 'tab',
+            ariaSelected: this.showDashboard ? 'true' : 'false',
+            closeLabel: ''
+        };
+        const open = this.openKeys
+            .map((k) => this.types.find((t) => t.key === k))
+            .filter((t) => !!t)
+            .map((t) => {
+                const selected = this.activeKey === t.key;
+                return {
+                    key: t.key,
+                    label: t.label,
+                    closable: true,
+                    selected,
+                    tabClass: selected ? 'tab tab-selected' : 'tab',
+                    ariaSelected: selected ? 'true' : 'false',
+                    closeLabel: 'Close ' + t.label
+                };
             });
-            if (dry) {
-                this.dryRun = result;
-            } else {
-                this.loadResult = result;
-                this.toast(
-                    result.ok ? 'Records saved' : 'Saved with errors',
-                    result.created + ' created, ' + result.updated + ' updated, ' + result.failed + ' failed.',
-                    result.ok ? 'success' : 'warning'
-                );
-            }
-        } catch (error) {
-            console.error('processCsv failed', error);
-            this.toast('Upload failed', this.reduceError(error), 'error');
-        } finally {
-            this.isBusy = false;
+        return [dash, ...open];
+    }
+
+    get panels() {
+        return this.openKeys
+            .map((k) => this.types.find((t) => t.key === k))
+            .filter((t) => !!t)
+            .map((t) => ({ key: t.key, type: t, panelClass: this.activeKey === t.key ? 'panel' : 'panel panel-hidden' }));
+    }
+
+    handleSelectTab(event) {
+        this.activeKey = event.currentTarget.dataset.key;
+    }
+
+    handleCloseTab(event) {
+        event.stopPropagation();
+        const key = event.currentTarget.dataset.key;
+        this.openKeys = this.openKeys.filter((k) => k !== key);
+        if (this.activeKey === key) {
+            this.activeKey = DASHBOARD;
         }
     }
 
-    // ─── Results ────────────────────────────────────────────────────────
-
-    get activeResult() {
-        return this.loadResult || this.dryRun;
-    }
-
-    get hasResult() {
-        return !!this.activeResult;
-    }
-
-    get resultTitle() {
-        const r = this.activeResult;
-        if (!r) {
-            return '';
+    handleLoaded(event) {
+        const key = event.detail.key;
+        if (!this.loadedKeys.includes(key)) {
+            this.loadedKeys = [...this.loadedKeys, key];
         }
-        return this.loadResult ? 'Load result' : 'Check result (nothing saved yet)';
-    }
-
-    get serverErrors() {
-        const r = this.activeResult;
-        return r && r.errors ? r.errors : [];
-    }
-
-    get serverWarnings() {
-        const r = this.activeResult;
-        return r && r.warnings ? r.warnings : [];
-    }
-
-    get hasServerErrors() {
-        return this.serverErrors.length > 0;
-    }
-
-    get hasServerWarnings() {
-        return this.serverWarnings.length > 0;
-    }
-
-    get tiles() {
-        const r = this.activeResult;
-        if (!r) {
-            return [];
-        }
-        const verb = this.loadResult ? ['Created', 'Updated', 'Failed'] : ['Will create', 'Will update', 'Errors'];
-        return [
-            { key: 'c', label: verb[0], value: r.created, cls: 'tile' },
-            { key: 'u', label: verb[1], value: r.updated, cls: 'tile' },
-            {
-                key: 'f',
-                label: verb[2],
-                value: r.failed,
-                cls: r.failed > 0 ? 'tile tile-error' : 'tile'
-            }
-        ];
-    }
-
-    get resultRows() {
-        const r = this.activeResult;
-        if (!r || !r.rows) {
-            return [];
-        }
-        const rows = this.errorsOnly ? r.rows.filter((x) => x.action === 'Error') : r.rows;
-        return rows.map((x) => ({
-            ...x,
-            recordUrl: x.recordId ? '/' + x.recordId : undefined
-        }));
-    }
-
-    get hasResultRows() {
-        return this.resultRows.length > 0;
-    }
-
-    get hasRowErrors() {
-        const r = this.activeResult;
-        return !!r && r.failed > 0;
-    }
-
-    get nextStepText() {
-        if (this.loadResult) {
-            return this.loadResult.ok
-                ? 'Done. Load the next file, in the order shown in the type list.'
-                : 'Fix the rows marked Error in your file and upload it again. Rows that were saved are updated in place, not duplicated.';
-        }
-        if (this.dryRun) {
-            return this.dryRun.ok ? 'The check passed. Select Load records to save.' : 'Fix the errors in your file, then choose it again.';
-        }
-        return '';
-    }
-
-    handleErrorsOnly(event) {
-        this.errorsOnly = event.target.checked;
-    }
-
-    // ─── Utilities ──────────────────────────────────────────────────────
-
-    toast(title, message, variant) {
-        this.dispatchEvent(new ShowToastEvent({ title, message, variant }));
-    }
-
-    reduceError(error) {
-        if (error && error.body && typeof error.body.message === 'string') {
-            return error.body.message;
-        }
-        return 'Something went wrong. Check the file and try again.';
     }
 }

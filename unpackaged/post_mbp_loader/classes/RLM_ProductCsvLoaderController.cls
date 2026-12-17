@@ -41,7 +41,10 @@ public with sharing class RLM_ProductCsvLoaderController {
         @AuraEnabled public String objectName;
         @AuraEnabled public String phase;
         @AuraEnabled public String fileName;
+        @AuraEnabled public String section;
+        @AuraEnabled public String summary;
         @AuraEnabled public Integer sequence;
+        @AuraEnabled public Integer sectionOrder;
         @AuraEnabled public List<String> keyColumns;
         @AuraEnabled public List<String> headers;
     }

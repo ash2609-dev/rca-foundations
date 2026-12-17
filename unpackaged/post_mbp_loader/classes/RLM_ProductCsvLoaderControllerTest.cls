@@ -29,6 +29,13 @@ private class RLM_ProductCsvLoaderControllerTest {
         System.assertEquals(new List<String>{ 'StockKeepingUnit' }, product.keyColumns);
         System.assert(product.headers.contains('Name'));
         System.assertEquals('Pricing', typeFor('PricebookEntry').phase);
+        System.assertEquals('Foundation', types[0].section);
+        System.assertEquals(1, types[0].sectionOrder);
+        System.assertEquals('Prices', typeFor('PricebookEntry').section);
+        for (RLM_ProductCsvLoaderController.UploadType t : types) {
+            System.assertNotEquals(null, t.section, t.key + ' belongs to a dashboard section');
+            System.assertNotEquals(null, t.sectionOrder, t.key);
+        }
     }
 
     @IsTest

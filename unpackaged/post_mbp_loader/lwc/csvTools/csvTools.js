@@ -110,6 +110,14 @@ export function headerProblems(type, header) {
     return problems;
 }
 
+/** Hand a text file to the browser as a download. */
+export function downloadCsv(fileName, text) {
+    const link = document.createElement('a');
+    link.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(text);
+    link.download = fileName;
+    link.click();
+}
+
 /** Other types the file would pass as, so a wrong choice can be named and corrected. */
 export function suggestTypes(types, selectedKey, header) {
     return types.filter((t) => t.key !== selectedKey && headerProblems(t, header).length === 0 && header.length > 0);
