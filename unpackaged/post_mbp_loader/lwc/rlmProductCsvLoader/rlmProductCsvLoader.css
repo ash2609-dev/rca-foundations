@@ -1,0 +1,91 @@
+.step-heading {
+    margin-top: 1.25rem;
+    margin-bottom: 0.5rem;
+    font-weight: 700;
+}
+
+.pill-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+}
+
+.column-pill {
+    background: #f3f3f3;
+    border: 1px solid #dddbda;
+    border-radius: 0.75rem;
+    font-size: 0.75rem;
+    padding: 0.125rem 0.5rem;
+}
+
+.key-mark {
+    color: #c23934;
+    font-weight: 700;
+}
+
+.check-list {
+    margin-top: 0.25rem;
+}
+
+.check-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+}
+
+.check-item-failed .check-label {
+    font-weight: 700;
+}
+
+.check-detail {
+    color: #444444;
+    flex-basis: 100%;
+    padding-left: 1.5rem;
+}
+
+.suggestion {
+    background: #fef1cd;
+    border-radius: 0.25rem;
+    margin-top: 0.5rem;
+    padding: 0.5rem 0.75rem;
+}
+
+.action-row {
+    position: relative;
+    min-height: 2.5rem;
+}
+
+.tile-row {
+    display: flex;
+    gap: 0.75rem;
+}
+
+.tile {
+    background: #f3f3f3;
+    border-radius: 0.25rem;
+    min-width: 7rem;
+    padding: 0.5rem 0.75rem;
+}
+
+.tile-error {
+    background: #fde9e7;
+}
+
+.tile-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+
+.tile-label {
+    color: #444444;
+    font-size: 0.75rem;
+}
+
+.result-table {
+    max-height: 22rem;
+    overflow-y: auto;
+    margin-top: 0.5rem;
+}

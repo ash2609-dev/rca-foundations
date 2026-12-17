@@ -1624,6 +1624,13 @@ tasks:
     options:
       path: unpackaged/post_utils
 
+  deploy_post_mbp_loader:
+    group: Revenue Lifecycle Management
+    description: Deploy the Product CSV Loader (Apex, LWC, app page, tab, Product CSV Loader app and the RLM_ProductCsvLoader permission set). Opt-in; assign the permission set to users who load catalog and pricing CSVs.
+    class_path: cumulusci.tasks.salesforce.Deploy
+    options:
+      path: unpackaged/post_mbp_loader
+
   deploy_post_asset_lifecycle_actions:
     group: Revenue Lifecycle Management
     description: >
@@ -4153,6 +4160,8 @@ flows:
         options:
           operation: activate_versions
           version_full_names: "MacBookPro_V1"
+      6:
+        task: deploy_post_mbp_loader
 
   prepare_scratch:
     group: Revenue Lifecycle Management

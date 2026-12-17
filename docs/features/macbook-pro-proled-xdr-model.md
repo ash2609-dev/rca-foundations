@@ -65,6 +65,14 @@ plans are idempotent Upserts or inserts that resolve their own references.
 
 Afterwards run `refresh_all_decision_tables` and `rebuild_search_index`.
 
+## Loading from CSV in the browser
+
+Business users can load the same CSV files without a data-load tool through the **Product CSV Loader**
+app (`unpackaged/post_mbp_loader/`, deployed by `deploy_post_mbp_loader`, the last step of the flow). Each
+upload type is one plan file; the browser checks the file against the chosen type, a dry run reports what
+would be created or updated, and a clean check unlocks the load. See
+[the bundle README](../../unpackaged/post_mbp_loader/README.md) for the flow, limits and permissions.
+
 ## Org prerequisites
 
 The target must be a built Revenue Cloud org:

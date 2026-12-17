@@ -461,6 +461,7 @@ Opt-in MacBook Pro PROLED XDR demo. Not part of prepare_rlm_org. Needs a built o
 5. **task** `manage_expression_sets`
    - `operation`: `activate_versions`
    - `version_full_names`: `MacBookPro_V1`
+6. **task** `deploy_post_mbp_loader`
 
 ---
 

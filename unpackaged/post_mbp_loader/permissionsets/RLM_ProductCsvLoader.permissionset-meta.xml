@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!--
+      Access to the Product CSV Loader (rlmProductCsvLoader) and nothing else.
+
+      The class grant and tab are all this set carries. It deliberately grants NO object or field
+      permissions: RLM_ProductCsvLoaderController reads and writes in USER_MODE, so the running user's
+      own permissions decide what each upload can touch. Assign it alongside the standard Revenue Cloud
+      catalog and pricing sets (for example RLM_Product_and_Pricing_Admin) that already give create and
+      edit on Product2, attributes, classifications, price book entries and adjustments. A user without
+      those gets a row-level "insufficient access" result, not a silent success.
+
+      Re-granting those objects here would duplicate existing grants and widen this set past its purpose.
+    -->
+    <classAccesses>
+        <apexClass>RLM_ProductCsvLoaderController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>RLM_ProductCsvLoaderTypes</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <description>Use the Product CSV Loader to create and update catalog and pricing records from CSV files. Object access comes from the user's own Revenue Cloud permission sets.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>RLM Product CSV Loader</label>
+    <tabSettings>
+        <tab>RLM_Product_CSV_Loader</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
+</PermissionSet>

@@ -3,7 +3,7 @@
 > **Auto-generated** by `scripts/ai/generate_cci_reference.py` from `cumulusci.yml`.  
 > Do not edit manually — re-run the script after changing `cumulusci.yml`.
 
-**283 tasks** across **9 groups**.
+**284 tasks** across **9 groups**.
 
 **Options** lists the defaults `cumulusci.yml` sets. Every option a task takes, and which are required: `cci task info <task>`.
 
@@ -862,7 +862,7 @@
 
 ## Revenue Lifecycle Management
 
-*193 task(s)*
+*194 task(s)*
 
 ### `activate_agents`
 
@@ -1854,6 +1854,18 @@
 **Options:**
 
 - `path`: `unpackaged/post_large_stx_settings`
+
+---
+
+### `deploy_post_mbp_loader`
+
+**Description:** Deploy the Product CSV Loader (Apex, LWC, app page, tab, Product CSV Loader app and the RLM_ProductCsvLoader permission set). Opt-in; assign the permission set to users who load catalog and pricing CSVs.
+
+**Class:** `cumulusci.tasks.salesforce.Deploy`
+
+**Options:**
+
+- `path`: `unpackaged/post_mbp_loader`
 
 ---
 
