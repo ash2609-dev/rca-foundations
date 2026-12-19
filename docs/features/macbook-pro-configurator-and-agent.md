@@ -1,4 +1,4 @@
-# MacBook Pro configurator: community page now, AI agent next
+# MacBook Pro configurator: community page, checkout, AI agent next
 
 One rules-and-pricing service, two front ends. The community page (built) and the AI agent
 (planned, the action is built) both call `RLM_MbpConfigService`, so a price or a rule is
@@ -30,7 +30,10 @@ decided once and the agent can never quote something the page would refuse.
 | Page controller | `RLM_MbpConfiguratorController` | Thin `@AuraEnabled` wrapper; wraps errors for the UI. |
 | Agent action | `RLM_AI_MbpConfiguratorAction` | `Configure MacBook Pro PROLED XDR`: price mode and recommend mode. Text and numbers out, no record Ids. |
 | LWC | `lwc/rlmMbpConfigurator` | Three steps (Display, Performance, Memory and storage), live price, preview, presets, share link. Targets app, home and Experience Cloud pages. |
-| Permission set | `RLM_MbpConfigurator` | Class access only. |
+| Checkout | `RLM_MbpCheckoutService`, `RLM_MbpCheckoutController`, `RLM_MbpOrderEmail` | Contact details in; Account, Contact and Draft Order out; confirmation email; thank-you lookup. See "Checkout" below. |
+| Thank-you page | `lwc/rlmMbpThankYou`, site page `/thank-you` | Order number, configuration, contact details. Found by a random token, never by order number. |
+| Order fields | `Order.Confirmation_Token__c`, `Order.Checkout_Details__c` | Token (unique) and the JSON of what the customer saw and submitted. |
+| Permission sets | `RLM_MbpConfigurator`, `RLM_MbpOrderAdmin` | Class access only; and read access to the two order fields for staff. |
 | Site | `unpackaged/post_mbp_configurator_site/` | "MacBook Configurator" LWR site, Home page holds the component. |
 
 ### How selection behaves
@@ -40,6 +43,33 @@ example 16-inch has no 15-core chip), the service keeps what still works, change
 choices (the customer's explicit picks outweigh defaults, the cheaper result wins a tie) and the page
 says what moved. Options that would move something else are drawn dashed with "Also changes other
 options". No dead ends, no silent changes.
+
+### Checkout
+
+After "Select this MacBook Pro" the customer enters first name, last name and email (phone and company
+optional) and places the order. The service then, in one transaction:
+
+1. validates the contact on the server and refuses an invalid configuration (it re-prices from the service;
+   the browser's total is never used);
+2. reuses a Contact with the same email, or creates an Account (the company, else the person's name) and a
+   Contact. An existing Contact is never changed from site input, and the standard duplicate rules do not
+   block a second person from the same company;
+3. creates a **Draft** Order with flat lines: the bundle at its base price, one line per price premium, and
+   the power adapter, then checks the saved total equals the configured price (and rolls everything back if
+   not);
+4. emails the confirmation with the order number and a link to the thank-you page. A mail failure never
+   undoes the order; the thank-you page says whether the email went out.
+
+The thank-you page opens from `/thank-you?t=<128-bit token>`. It shows what was *submitted*, kept on the
+order, not a stored contact record, so knowing someone's email does not reveal their stored details.
+
+Guards: a hidden form field, and at most 5 orders per email address per hour. There is **no CAPTCHA**:
+add one before this faces the open internet.
+
+**What the order is not.** It is a Draft with flat lines, not a configured bundle placed through the Place
+Sales Transaction API (still blocked, below) and not activated, so no fulfilment, billing or assets follow.
+Direct inserts work in this org (`OrderItem.ListPrice` must equal the price book entry's price, so the
+configured price goes in `UnitPrice`).
 
 ### Prices
 
@@ -60,10 +90,14 @@ when it finds a base price but no adjustments, rather than quote every option as
    are Private (`EntityDefinition.ExternalSharingModel`), so a user-mode read returned base price with
    no premiums. `PriceReader` is a small `without sharing` inner class, fixed to this product's SKUs,
    returning prices only. Everything else in the service is `with sharing`.
-3. **The site is members only.** Anonymous visitors are sent to login. Opening it to guests needs a
-   guest-profile class grant and a security review; that is a product decision, not a default.
-4. **"Select" creates nothing.** It fires a `configurationselected` event with the selection, total and
-   currency and shows a confirmation. Turning it into a quote or order is the next step, below.
+3. **Checkout needs guests, which is a deliberate opening of the site.** Taking an order from someone with
+   no account means anonymous visitors reach the Apex entry points. The checked-in site metadata has public
+   access on (`AUTHENTICATED_WITH_PUBLIC_ACCESS`, Home and Thank You pages `Public`) and the guest profile has
+   class access to the two controllers only. `RLM_MbpCheckoutService` runs `without sharing` so it can write
+   for a guest; its limits are in the class header. Deploying this was held back for approval (below).
+4. **Field-level security still applies in system mode here.** In this org a custom Order field was invisible
+   to Apex until the running user had field access, even in `without sharing` code. So the guest profile may
+   also need read and edit on the two Order fields; confirm by testing as a guest before relying on it.
 5. **Currency.** The org's default currency is EUR and the prices were authored as illustrative USD
    figures; the single-currency org shows them in EUR. Prices are illustrative either way.
 
@@ -92,8 +126,11 @@ action serves both.
 | Apex tests (`RLM_MbpConfigServiceTest`) | 13 of 13 pass in the dev org |
 | Jest (`rlmMbpConfigurator`) | 10 of 10 pass; ESLint clean |
 | Service against live org data | Base 2000, all 14 premiums read, repair behaves (M5 Max + 64GB resolves to 18-core, 40-core, 2TB) |
-| Site | Created, published, Live; anonymous request redirects to login |
-| **Not checked** | The page has not been opened in a browser; no logged-in site user was tried; the agent action has not been run by an agent; the dev org's currency vs the USD-authored prices; multi-currency price lookup |
+| Checkout Apex (`RLM_MbpCheckoutServiceTest`) | 9 tests, all pass (22 with the config tests) |
+| Jest | 19 of 19 pass (configurator, checkout form, thank-you); ESLint and Prettier clean |
+| Live checkout, rolled back | Real products and prices: order `00000123`, 9 lines summing to 4,950 = the configured price, Draft, account and contact created, thank-you lookup returned the submitted details, email queued. Rolled back, so nothing remains and no email left the org |
+| Site | Created, published, Live; anonymous request redirected to login (before the public-access change) |
+| **Not checked** | The pages have not been opened in a browser; the public-access site change is **not deployed**; no real email was delivered, so the sender, spam placement and the link in the email are untested (the link is built from `Site.getBaseSecureUrl()`, which only works in a site request); no guest request has been made, so guest field access to the two Order fields is unconfirmed; the agent action has not been run by an agent; currency (EUR) vs the USD-authored prices; multi-currency |
 
 ## Setting it up in another org
 
@@ -102,8 +139,9 @@ action serves both.
 3. Create the site: `sf community create -n "MacBook Configurator" -t "Build Your Own (LWR)" -p mbpconfigurator`.
 4. Deploy `unpackaged/post_mbp_configurator_site` (swap the Network's placeholder sender email for the
    org's own first; do not commit the real one), publish with `sf community publish`, and set the
-   Network `Live`.
-5. Assign `RLM_MbpConfigurator` to site users, and add their profile to the Network members.
+   Network `Live`. This opens the site to guests; read decision 3 first.
+5. Assign `RLM_MbpOrderAdmin` to staff who should see the checkout fields on an Order.
+6. Set a verified organization-wide email address if the confirmation should come from a named sender.
 
 Steps 2 to 5 are not wired into a CCI flow yet.
 

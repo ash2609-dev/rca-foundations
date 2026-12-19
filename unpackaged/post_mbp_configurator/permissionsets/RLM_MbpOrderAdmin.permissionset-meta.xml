@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!--
+      Lets staff see what a MacBook Pro web order captured: the confirmation token and the checkout details
+      (contact, options, price lines) kept on the Order. Read only. The checkout itself writes these fields
+      in system mode (RLM_MbpCheckoutService) and needs no permission set.
+    -->
+    <description>See the confirmation token and checkout details on MacBook Pro web orders. Read only.</description>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Order.Checkout_Details__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Order.Confirmation_Token__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>RLM MacBook Pro Order Admin</label>
+</PermissionSet>

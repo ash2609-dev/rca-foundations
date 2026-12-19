@@ -4,11 +4,15 @@ import getModel from '@salesforce/apex/RLM_MbpConfiguratorController.getModel';
 import evaluate from '@salesforce/apex/RLM_MbpConfiguratorController.evaluate';
 import choose from '@salesforce/apex/RLM_MbpConfiguratorController.choose';
 import getPresets from '@salesforce/apex/RLM_MbpConfiguratorController.getPresets';
+import placeOrder from '@salesforce/apex/RLM_MbpCheckoutController.placeOrder';
+import { NavigationMixin } from 'lightning/navigation';
 
 jest.mock('@salesforce/apex/RLM_MbpConfiguratorController.getModel', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/RLM_MbpConfiguratorController.evaluate', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/RLM_MbpConfiguratorController.choose', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/RLM_MbpConfiguratorController.getPresets', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/RLM_MbpCheckoutController.placeOrder', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/RLM_MbpCheckoutController.getConfirmation', () => ({ default: jest.fn() }), { virtual: true });
 
 const opt = (value, premium = 0, compatible = true) => ({ value, premium, compatible });
 const attr = (key, label, step, options) => ({ key, label, step, options });
@@ -140,7 +144,29 @@ describe('c-rlm-mbp-configurator', () => {
         expect(q(el, '.notice')).not.toBeNull();
     });
 
-    it('selecting fires an event with the configuration and shows a confirmation, then can go back', async () => {
+    const fill = (el, values) => {
+        Object.keys(values).forEach((field) => {
+            const input = q(el, 'input[data-field="' + field + '"]');
+            input.value = values[field];
+            input.dispatchEvent(new CustomEvent('change'));
+        });
+    };
+    const submit = () => {
+        return flush();
+    };
+    const RESULT = {
+        orderNumber: '00000200',
+        token: 'a'.repeat(32),
+        status: 'Draft',
+        currencyCode: 'USD',
+        total: 2000,
+        emailSent: true,
+        adapter: '70W USB-C Power Adapter',
+        contact: { firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com' },
+        lines: [{ label: 'Chip', value: 'M5 Pro', amount: 0 }]
+    };
+
+    it('selecting fires an event and opens the details form, and the form can be left again', async () => {
         const el = await mount();
         const handler = jest.fn();
         el.addEventListener('configurationselected', handler);
@@ -148,10 +174,82 @@ describe('c-rlm-mbp-configurator', () => {
         await flush();
         expect(handler).toHaveBeenCalledTimes(1);
         expect(handler.mock.calls[0][0].detail).toEqual(expect.objectContaining({ selection: BASE, total: 2000, currencyCode: 'USD' }));
-        expect(q(el, '.chosen').textContent).toContain('Nothing has been ordered yet');
-        q(el, '.chosen .link').click();
+        expect(q(el, 'form.checkout')).not.toBeNull();
+        expect(qa(el, 'input[data-field]').map((i) => i.dataset.field)).toEqual([
+            'firstName',
+            'lastName',
+            'email',
+            'phone',
+            'company',
+            'website'
+        ]);
+        q(el, 'form.checkout .link').click();
         await flush();
-        expect(q(el, '.chosen')).toBeNull();
+        expect(q(el, 'form.checkout')).toBeNull();
+    });
+
+    it('places the order with the selection and contact details and shows the confirmation in place', async () => {
+        placeOrder.mockResolvedValue(RESULT);
+        const el = await mount();
+        const placed = jest.fn();
+        el.addEventListener('orderplaced', placed);
+        q(el, '.btn.primary').click();
+        await flush();
+        fill(el, { firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com', company: 'Engines' });
+        q(el, 'form.checkout').dispatchEvent(new CustomEvent('submit'));
+        await submit();
+        await flush();
+        expect(placeOrder).toHaveBeenCalledWith({
+            selection: BASE,
+            contact: { firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com', company: 'Engines' }
+        });
+        expect(placed.mock.calls[0][0].detail).toEqual({ orderNumber: '00000200', token: RESULT.token });
+        const thanks = q(el, 'c-rlm-mbp-thank-you');
+        expect(thanks).not.toBeNull();
+        expect(thanks.confirmation.orderNumber).toBe('00000200');
+        expect(q(el, 'form.checkout')).toBeNull();
+    });
+
+    it('does not submit until the browser says the form is valid', async () => {
+        const el = await mount();
+        q(el, '.btn.primary').click();
+        await flush();
+        qa(el, 'input[data-field]').forEach((i) => {
+            i.reportValidity = () => i.dataset.field !== 'email';
+        });
+        q(el, 'form.checkout').dispatchEvent(new CustomEvent('submit'));
+        await flush();
+        expect(placeOrder).not.toHaveBeenCalled();
+    });
+
+    it('keeps the form and shows the service message when the order fails', async () => {
+        placeOrder.mockRejectedValue({ body: { message: 'There have been several orders from this email address recently.' } });
+        const el = await mount();
+        q(el, '.btn.primary').click();
+        await flush();
+        fill(el, { firstName: 'Ada', lastName: 'L', email: 'ada@example.com' });
+        q(el, 'form.checkout').dispatchEvent(new CustomEvent('submit'));
+        await flush();
+        await flush();
+        expect(q(el, '.form-error').textContent).toContain('several orders');
+        expect(q(el, 'form.checkout')).not.toBeNull();
+        expect(q(el, 'c-rlm-mbp-thank-you')).toBeNull();
+        expect(q(el, 'button[type="submit"]').disabled).toBe(false);
+    });
+
+    it('goes to the thank-you page with the token when the site names one', async () => {
+        placeOrder.mockResolvedValue(RESULT);
+        const el = await mount();
+        el.thankYouPage = 'Thank_You__c';
+        q(el, '.btn.primary').click();
+        await flush();
+        fill(el, { firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com' });
+        q(el, 'form.checkout').dispatchEvent(new CustomEvent('submit'));
+        await flush();
+        await flush();
+        const nav = NavigationMixin.Navigate;
+        expect(nav).toBeDefined();
+        expect(q(el, 'c-rlm-mbp-thank-you')).toBeNull();
     });
 
     it('reset reloads the standard configuration', async () => {

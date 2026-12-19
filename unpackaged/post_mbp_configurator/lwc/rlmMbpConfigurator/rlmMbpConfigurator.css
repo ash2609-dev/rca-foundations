@@ -461,3 +461,62 @@
         font-size: 1.8rem;
     }
 }
+
+/* ---- checkout ---- */
+.checkout-title {
+    margin: 16px 0 4px;
+    font-size: 1.15rem;
+}
+
+.field {
+    margin-bottom: 12px;
+}
+
+.field label {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.optional {
+    color: var(--muted);
+    font-weight: 400;
+}
+
+.field input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 11px 12px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font: inherit;
+}
+
+.field input:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 1px;
+}
+
+/* A trap for scripts: off-screen, not display:none, so simple bots still fill it in. */
+.hp {
+    position: absolute;
+    left: -10000px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+.form-error {
+    margin: 8px 0;
+    padding: 10px 12px;
+    background: #fdecea;
+    border: 1px solid #e5a29b;
+    border-radius: 10px;
+    font-size: 0.9rem;
+}
+
+.place {
+    margin-top: 16px;
+}

@@ -13,9 +13,11 @@
     <targetConfigs>
         <targetConfig targets="lightningCommunity__Default">
             <property name="heading" type="String" default="Build your MacBook Pro" label="Heading" />
+            <property name="thankYouPage" type="String" default="Thank_You__c" label="Thank-you page API name" description="The site page that shows the order confirmation. Leave blank to show it in place." />
         </targetConfig>
         <targetConfig targets="lightning__AppPage,lightning__HomePage">
             <property name="heading" type="String" default="Build your MacBook Pro" label="Heading" />
+            <property name="thankYouPage" type="String" default="" label="Thank-you page API name" description="Leave blank on a Lightning page: the confirmation is shown in place." />
         </targetConfig>
     </targetConfigs>
 </LightningComponentBundle>

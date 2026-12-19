@@ -1,8 +1,10 @@
 import { LightningElement, api } from 'lwc';
+import { NavigationMixin } from 'lightning/navigation';
 import getModel from '@salesforce/apex/RLM_MbpConfiguratorController.getModel';
 import evaluate from '@salesforce/apex/RLM_MbpConfiguratorController.evaluate';
 import choose from '@salesforce/apex/RLM_MbpConfiguratorController.choose';
 import getPresets from '@salesforce/apex/RLM_MbpConfiguratorController.getPresets';
+import placeOrder from '@salesforce/apex/RLM_MbpCheckoutController.placeOrder';
 
 // The page never decides a rule or a price. Every click asks RLM_MbpConfigService (the same service the AI
 // agent action calls), so what is shown here is what the agent would quote.
@@ -13,8 +15,11 @@ const STEP_HINTS = {
     'Memory and storage': 'Unified memory and the drive. Some sizes only come with some chips.'
 };
 
-export default class RlmMbpConfigurator extends LightningElement {
+export default class RlmMbpConfigurator extends NavigationMixin(LightningElement) {
     @api heading = 'Build your MacBook Pro';
+    // API name of the site page that shows the order confirmation. Blank on a Lightning page, where the
+    // confirmation is shown in place instead.
+    @api thankYouPage = '';
 
     model;
     selection = {};
@@ -25,6 +30,10 @@ export default class RlmMbpConfigurator extends LightningElement {
     notice = [];
     chosen = false;
     copied = false;
+    contact = {};
+    placing = false;
+    formError;
+    confirmation;
 
     connectedCallback() {
         this.start();
@@ -270,6 +279,59 @@ export default class RlmMbpConfigurator extends LightningElement {
 
     handleEdit() {
         this.chosen = false;
+        this.formError = undefined;
+    }
+
+    handleField(event) {
+        this.contact = { ...this.contact, [event.target.dataset.field]: event.target.value };
+    }
+
+    async handleSubmit(event) {
+        event.preventDefault();
+        const inputs = Array.from(this.template.querySelectorAll('input[data-field]'));
+        const ok = inputs.reduce((all, input) => input.reportValidity() && all, true);
+        if (!ok || this.placing) {
+            return;
+        }
+        this.placing = true;
+        this.formError = undefined;
+        try {
+            const result = await placeOrder({ selection: this.selection, contact: this.contact });
+            this.dispatchEvent(new CustomEvent('orderplaced', { detail: { orderNumber: result.orderNumber, token: result.token } }));
+            this.finish(result);
+        } catch (e) {
+            this.formError = this.messageOf(e);
+            this.placing = false;
+        }
+    }
+
+    finish(result) {
+        if (this.thankYouPage) {
+            try {
+                this[NavigationMixin.Navigate]({
+                    type: 'comm__namedPage',
+                    attributes: { name: this.thankYouPage },
+                    state: { t: result.token }
+                });
+                return;
+            } catch {
+                // Fall through to showing the confirmation here.
+            }
+        }
+        this.confirmation = result;
+        this.placing = false;
+    }
+
+    get placed() {
+        return !!this.confirmation;
+    }
+
+    get placeLabel() {
+        return this.placing ? 'Placing your order…' : 'Place order';
+    }
+
+    get hasFormError() {
+        return !!this.formError;
     }
 
     async handleCopy() {

@@ -36,6 +36,8 @@ public with sharing class RLM_MbpConfigService {
         @AuraEnabled public String label;
         @AuraEnabled public String value;
         @AuraEnabled public Decimal amount;
+        /** SKU of the price component product that carries this line's premium; null when the attribute has none. */
+        @AuraEnabled public String sku;
     }
 
     public class Result {
@@ -49,6 +51,7 @@ public with sharing class RLM_MbpConfigService {
         @AuraEnabled public Decimal total;
         @AuraEnabled public String currencyCode;
         @AuraEnabled public String adapter;
+        @AuraEnabled public String adapterSku;
         @AuraEnabled public String summary;
     }
 
@@ -250,7 +253,7 @@ public with sharing class RLM_MbpConfigService {
     @TestVisible
     private static Id pricebookOverride;
 
-    private static String rootSku() {
+    public static String rootSku() {
         return skuOverride != null ? skuOverride : String.valueOf(rules().get('sku'));
     }
 
@@ -493,21 +496,24 @@ public with sharing class RLM_MbpConfigService {
             ln.label = attr.label;
             ln.value = sel.get(key);
             ln.amount = a.get('priceSku') == null ? 0 : premium(key, sel.get(key));
+            ln.sku = a.get('priceSku') == null ? null : String.valueOf(a.get('priceSku'));
             res.lines.add(ln);
             res.total += ln.amount;
             parts.add(ln.value);
         }
-        res.adapter = adapterFor(sel);
+        Map<String, Object> adapter = adapterFor(sel);
+        res.adapter = adapter == null ? null : adapter.get('watts') + 'W USB-C Power Adapter';
+        res.adapterSku = adapter == null ? null : String.valueOf(adapter.get('sku'));
         res.summary = String.valueOf(rules().get('name')) + ': ' + String.join(parts, ', ') + '. ' + res.currencyCode + ' ' +
             res.total.setScale(2).format() + '.';
         return res;
     }
 
-    private static String adapterFor(Map<String, String> sel) {
+    private static Map<String, Object> adapterFor(Map<String, String> sel) {
         for (Object o : (List<Object>) rules().get('adapters')) {
             Map<String, Object> ad = (Map<String, Object>) o;
             if (whenMatches((Map<String, Object>) ad.get('when'), sel)) {
-                return ad.get('watts') + 'W USB-C Power Adapter';
+                return ad;
             }
         }
         return null;
