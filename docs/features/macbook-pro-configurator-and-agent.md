@@ -105,7 +105,8 @@ it states needs and lets the constraint model resolve them.
 | `RLM_MbpCartStore.root()` and `read()` against live data | Returns the real product, price book entry and cart account; reads the live cart quote with the attribute names the service maps on |
 | Jest | 19 of 19; ESLint and Prettier clean |
 | Python (`tests/test_mbp_model.py`) | 28 of 28 (the two tests of the retired rules engine were removed with it) |
-| **Not checked** | **The Apex callout path itself**: the Named Credential and external client app are not set up in the org (the deploy of the client-credentials app was held for explicit approval and needs a manual secret step), so no Apex-to-API call has run end to end. The pages were never opened in a browser; the public-access site change is not deployed; no guest request has been made; no real email was delivered; the agent action has not been run by an agent; multi-currency |
+| Apex to API, live (anonymous Apex as the integration identity) | `getModel` built a cart and priced 2,000; choosing GPU 40-core moved Chip, CPU, Memory, Storage and the adapter (total 4,000); `evaluate` for M5 Max + 64GB priced 4,400, valid; `prepareCustomer` then `placeOrder` created order 00000125 from the quote with total 4,400 and nine lines, email queued, thank-you lookup returned it. Test records deleted |
+| **Not checked** | The pages were never opened in a browser; a guest (site) request has not been made, so the guest profile's credential grant is untested; the public-access site change is not deployed; no guest request has been made; no real email was delivered; the agent action has not been run by an agent; multi-currency |
 
 ## Setting it up in another org
 

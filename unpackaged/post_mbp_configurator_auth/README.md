@@ -20,14 +20,17 @@ is the identity of the call, which is what lets an anonymous site visitor use th
   it narrow. Never a system administrator.
 - Never commit a real username or host here: substitute into a copy at deploy time.
 
-## One manual step (a secret cannot be deployed)
+## Manual steps (a secret and an approval cannot be deployed)
 
 After the deploy, in Setup:
 
 1. **External Client App Manager → RLM_MbpRcaClient → Settings → OAuth Settings**: copy the **Consumer Key** and **Consumer Secret**.
 2. **Named Credentials → External Credentials → RLM MBP Revenue Cloud API Credential → Principals → RcaPrincipal → Edit**:
    paste them as **Client ID** and **Client Secret**.
-3. Assign `RLM_MbpRcaApiAccess` to the users who preview the page. The site guest profile already has the grant.
+3. **External Client App Manager → RLM_MbpRcaClient → Policies → OAuth Policies → Permitted Users**: "Admin approved users are pre-authorized", and add the run-as user's profile or a permission set they hold. Without it the token call fails with `invalid_app_access`.
+4. Assign `RLM_MbpRcaApiAccess` to the users who preview the page. The site guest profile already has the grant.
+
+The credential sends no `scope` parameter: Salesforce rejects one on client credentials (`invalid_request: scope parameter not supported`); the app's own scope (`api`) applies.
 
 Check it with: `sf apex run` → `System.debug(RLM_MbpConfigService.getModel().total);` (expects the base price). A
 `Revenue Cloud API … returned 401/403` message names the step that is missing.
