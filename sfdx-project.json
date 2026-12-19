@@ -27,6 +27,8 @@
     { "path": "unpackaged/post_large_stx" },
     { "path": "unpackaged/post_large_stx_settings" },
     { "path": "unpackaged/post_mbp_loader" },
+    { "path": "unpackaged/post_mbp_configurator" },
+    { "path": "unpackaged/post_mbp_configurator_site" },
     { "path": "unpackaged/post_payments" },
     { "path": "unpackaged/post_payments_settings" },
     { "path": "unpackaged/post_personas" },

@@ -1,0 +1,11 @@
+# post_mbp_configurator_site
+
+The "MacBook Configurator" Experience Cloud site (Build Your Own, LWR): its Home page holds the
+`c:rlmMbpConfigurator` component from `unpackaged/post_mbp_configurator`. Deploy that bundle first.
+
+- The site is members only; anonymous visitors are sent to login.
+- `networks/MacBook Configurator.network-meta.xml` carries a **placeholder** sender email
+  (`mbp-configurator-sender@example.com`). Replace it with the org's real value for the deploy and never
+  commit the real one; the `patch_network_email_for_deploy` and `revert_network_email_after_deploy` tasks
+  do this for the other sites.
+- Not wired into a CCI flow yet. Steps are in the feature doc, "Setting it up in another org".

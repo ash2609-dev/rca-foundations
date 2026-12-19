@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!--
+      Access to the MacBook Pro configurator's Apex, and nothing else.
+
+      The service reads the price list through a narrow system-mode reader (RLM_MbpConfigService.PriceReader),
+      because for external users the attribute-based adjustment rules are private and a user-mode read would
+      return the base price with every premium missing. So this set needs no object or field access: the
+      class grant is the whole permission. It grants no create, edit, delete or read on any object.
+
+      Assign it to the people who preview the configurator in the org, to the Experience Cloud site users
+      (through their profile or a permission set group), and to the agent user the Agentforce action runs as.
+    -->
+    <classAccesses>
+        <apexClass>RLM_MbpConfiguratorController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>RLM_MbpConfigService</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>RLM_MbpConfigRules</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>RLM_AI_MbpConfiguratorAction</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <description>Use the MacBook Pro configurator (community page and AI agent action): price a configuration. No object access is granted.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>RLM MacBook Pro Configurator</label>
+</PermissionSet>

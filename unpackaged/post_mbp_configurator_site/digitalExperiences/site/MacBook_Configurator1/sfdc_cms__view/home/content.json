@@ -1,0 +1,80 @@
+{
+  "type": "sfdc_cms__view",
+  "title": "Home",
+  "contentBody": {
+    "component": {
+      "children": [
+        {
+          "children": [
+            {
+              "attributes": {
+                "backgroundImageConfig": "",
+                "backgroundImageOverlay": "rgba(0,0,0,0)",
+                "componentSpacerSize": "",
+                "layoutDirectionDesktop": "row",
+                "layoutDirectionMobile": "column",
+                "layoutDirectionTablet": "column",
+                "maxContentWidth": "",
+                "sectionColumnGutterWidth": "",
+                "sectionConfig": "{\"UUID\":\"6839cbf0-c958-4d5b-aaa0-1bb113eae0b6\",\"columns\":[{\"UUID\":\"8aacdf19-6e1d-4152-b28f-fbd60db3023e\",\"columnName\":\"Column 1\",\"columnKey\":\"col1\",\"columnWidth\":\"12\",\"seedComponents\":null}]}",
+                "sectionMinHeight": "",
+                "sectionVerticalAlign": "flex-start"
+              },
+              "children": [
+                {
+                  "children": [
+                    {
+                      "attributes": {
+                        "heading": "Build your MacBook Pro"
+                      },
+                      "definition": "c:rlmMbpConfigurator",
+                      "id": "5b1f6c0e-6d0a-4a41-9a53-0c2f4d3a7e11",
+                      "type": "component"
+                    }
+                  ],
+                  "id": "8aacdf19-6e1d-4152-b28f-fbd60db3023e",
+                  "name": "col1",
+                  "title": "Column 1",
+                  "type": "region"
+                }
+              ],
+              "definition": "community_layout:section",
+              "id": "6839cbf0-c958-4d5b-aaa0-1bb113eae0b6",
+              "type": "component"
+            }
+          ],
+          "id": "da41fdde-3e5d-4570-93e6-7798f4132107",
+          "name": "content",
+          "title": "Content",
+          "type": "region"
+        },
+        {
+          "children": [
+            {
+              "attributes": {
+                "customHeadTags": "",
+                "description": "Configure a MacBook Pro with PROLED XDR display.",
+                "pageTitle": "MacBook Pro Configurator",
+                "recordId": "{!recordId}"
+              },
+              "definition": "community_builder:seoAssistant",
+              "id": "3b5c1eda-c862-467b-85f2-bf86a669e7bb",
+              "type": "component"
+            }
+          ],
+          "id": "7f4b2377-a9b0-45c8-b140-5ea98fadc2ef",
+          "name": "sfdcHiddenRegion",
+          "title": "sfdcHiddenRegion",
+          "type": "region"
+        }
+      ],
+      "definition": "community_layout:sldsFlexibleLayout",
+      "id": "e1f543c2-49c0-483e-baba-ea673114bdd5",
+      "type": "component"
+    },
+    "dataProviders": [],
+    "themeLayoutType": "Inner",
+    "viewType": "home"
+  },
+  "urlName": "home"
+}

@@ -1,0 +1,139 @@
+<template>
+    <div class="page">
+        <header class="masthead">
+            <p class="eyebrow">MacBook Pro · PROLED XDR display</p>
+            <h1 class="title">{heading}</h1>
+        </header>
+
+        <template lwc:if={loading}>
+            <div class="state" role="status" aria-live="polite">
+                <span class="spinner" aria-hidden="true"></span>
+                <span>Loading the configurator…</span>
+            </div>
+        </template>
+
+        <template lwc:elseif={errorMessage}>
+            <div class="state error" role="alert">
+                <p class="state-title">We could not load the configurator.</p>
+                <p>{errorMessage}</p>
+                <button type="button" class="btn secondary" onclick={handleRetry}>Try again</button>
+            </div>
+        </template>
+
+        <template lwc:elseif={ready}>
+            <div class="layout">
+                <div class="steps">
+                    <template lwc:if={hasPresets}>
+                        <div class="preset">
+                            <label for="preset" class="preset-label">Start from a popular configuration</label>
+                            <select id="preset" class="preset-select" onchange={handlePreset} disabled={busy}>
+                                <option value="" selected disabled>Choose one…</option>
+                                <template for:each={presetOptions} for:item="p">
+                                    <option key={p.value} value={p.value}>{p.label}</option>
+                                </template>
+                            </select>
+                        </div>
+                    </template>
+
+                    <template lwc:if={hasNotice}>
+                        <div class="notice" role="status" aria-live="polite">
+                            <ul class="notice-list">
+                                <template for:each={notice} for:item="n">
+                                    <li key={n}>{n}</li>
+                                </template>
+                            </ul>
+                            <button type="button" class="link" onclick={handleDismissNotice}>Dismiss</button>
+                        </div>
+                    </template>
+
+                    <template for:each={steps} for:item="step">
+                        <section key={step.name} class="step" aria-label={step.name}>
+                            <div class="step-head">
+                                <span class="step-number" aria-hidden="true">{step.number}</span>
+                                <div>
+                                    <h2 class="step-title">{step.name}</h2>
+                                    <p class="step-hint">{step.hint}</p>
+                                </div>
+                            </div>
+                            <template for:each={step.attributes} for:item="attr">
+                                <div key={attr.key} class="attr">
+                                    <h3 class="attr-label">{attr.label}</h3>
+                                    <div class="options" role="radiogroup" aria-label={attr.label}>
+                                        <template for:each={attr.options} for:item="o">
+                                            <button
+                                                key={o.key}
+                                                type="button"
+                                                role="radio"
+                                                aria-checked={o.checked}
+                                                class={o.className}
+                                                data-key={o.attrKey}
+                                                data-value={o.value}
+                                                disabled={busy}
+                                                onclick={handleOption}
+                                            >
+                                                <span class="option-value">{o.value}</span>
+                                                <span class="option-price">{o.price}</span>
+                                                <template lwc:if={o.note}>
+                                                    <span class="option-note">{o.note}</span>
+                                                </template>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+                        </section>
+                    </template>
+                </div>
+
+                <aside class="summary" aria-label="Your configuration">
+                    <div class="preview" aria-hidden="true">
+                        <div class={lidClass}>
+                            <div class="screen">
+                                <span class="screen-chip">{chipLabel}</span>
+                                <span class="screen-size">{screenSizeLabel}</span>
+                            </div>
+                        </div>
+                        <div class={baseClass}></div>
+                        <p class="glass">{glassLabel}</p>
+                    </div>
+
+                    <template lwc:if={chosen}>
+                        <div class="chosen" role="status">
+                            <p class="chosen-title">Your MacBook Pro</p>
+                            <p class="chosen-summary">{model.summary}</p>
+                            <p class="chosen-note">This selection is ready for the next step. Nothing has been ordered yet.</p>
+                            <button type="button" class="btn secondary" onclick={handleCopy}>{copyLabel}</button>
+                            <button type="button" class="link" onclick={handleEdit}>Change the configuration</button>
+                        </div>
+                    </template>
+                    <template lwc:else>
+                        <dl class="specs">
+                            <template for:each={specLines} for:item="l">
+                                <div key={l.key} class="spec">
+                                    <dt>{l.label}</dt>
+                                    <dd>
+                                        {l.value}
+                                        <span class="spec-price">{l.price}</span>
+                                    </dd>
+                                </div>
+                            </template>
+                        </dl>
+
+                        <template lwc:if={model.adapter}>
+                            <p class="inbox"><span class="inbox-label">In the box</span> {model.adapter}</p>
+                        </template>
+
+                        <div class="total" aria-live="polite">
+                            <span class="total-label">Total</span>
+                            <span class="total-amount">{totalLabel}</span>
+                        </div>
+                        <p class="base-note">Starts at {basePriceLabel}. Options add to the price as shown.</p>
+
+                        <button type="button" class="btn primary" onclick={handleSelect} disabled={selectDisabled}>{selectLabel}</button>
+                        <button type="button" class="link" onclick={handleReset} disabled={busy}>Reset to the standard configuration</button>
+                    </template>
+                </aside>
+            </div>
+        </template>
+    </div>
+</template>

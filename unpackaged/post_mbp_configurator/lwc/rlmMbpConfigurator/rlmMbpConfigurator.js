@@ -1,0 +1,293 @@
+import { LightningElement, api } from 'lwc';
+import getModel from '@salesforce/apex/RLM_MbpConfiguratorController.getModel';
+import evaluate from '@salesforce/apex/RLM_MbpConfiguratorController.evaluate';
+import choose from '@salesforce/apex/RLM_MbpConfiguratorController.choose';
+import getPresets from '@salesforce/apex/RLM_MbpConfiguratorController.getPresets';
+
+// The page never decides a rule or a price. Every click asks RLM_MbpConfigService (the same service the AI
+// agent action calls), so what is shown here is what the agent would quote.
+
+const STEP_HINTS = {
+    Display: 'Size, glass and colour of the PROLED XDR display.',
+    Performance: 'The silicon that does the work.',
+    'Memory and storage': 'Unified memory and the drive. Some sizes only come with some chips.'
+};
+
+export default class RlmMbpConfigurator extends LightningElement {
+    @api heading = 'Build your MacBook Pro';
+
+    model;
+    selection = {};
+    presets = [];
+    loading = true;
+    busy = false;
+    errorMessage;
+    notice = [];
+    chosen = false;
+    copied = false;
+
+    connectedCallback() {
+        this.start();
+    }
+
+    async start() {
+        try {
+            const fromLink = this.selectionFromUrl();
+            const [model, presets] = await Promise.all([
+                Object.keys(fromLink).length ? evaluate({ selection: fromLink }) : getModel(),
+                getPresets()
+            ]);
+            this.presets = presets;
+            this.apply(model);
+            if (model.changes && model.changes.length) {
+                this.notice = model.changes;
+            }
+        } catch (e) {
+            this.errorMessage = this.messageOf(e);
+        } finally {
+            this.loading = false;
+        }
+    }
+
+    // A link like ?chip=M5%20Max&unified_memory=64GB opens the page on that configuration. The AI agent returns
+    // such a link, so a conversation can hand the customer straight to the page.
+    selectionFromUrl() {
+        const out = {};
+        if (typeof window === 'undefined' || !window.location) {
+            return out;
+        }
+        const params = new URLSearchParams(window.location.search);
+        params.forEach((value, key) => {
+            out[key] = value;
+        });
+        return out;
+    }
+
+    apply(model) {
+        this.model = model;
+        this.selection = { ...model.selection };
+    }
+
+    messageOf(e) {
+        return (e && e.body && e.body.message) || (e && e.message) || 'Something went wrong. Please try again.';
+    }
+
+    // ---- view model ------------------------------------------------------------------------------
+
+    get ready() {
+        return !!this.model && !this.errorMessage;
+    }
+
+    get currency() {
+        return (this.model && this.model.currencyCode) || 'USD';
+    }
+
+    money(amount) {
+        return new Intl.NumberFormat(undefined, { style: 'currency', currency: this.currency, maximumFractionDigits: 0 }).format(
+            amount || 0
+        );
+    }
+
+    get totalLabel() {
+        return this.model ? this.money(this.model.total) : '';
+    }
+
+    get steps() {
+        if (!this.model) {
+            return [];
+        }
+        const order = [];
+        const byStep = {};
+        this.model.attributes.forEach((a) => {
+            if (!byStep[a.step]) {
+                byStep[a.step] = [];
+                order.push(a.step);
+            }
+            byStep[a.step].push(a);
+        });
+        return order.map((name, i) => ({
+            name,
+            number: i + 1,
+            hint: STEP_HINTS[name] || '',
+            attributes: byStep[name].map((a) => ({
+                key: a.key,
+                label: a.label,
+                options: a.options.map((o) => this.optionView(a, o))
+            }))
+        }));
+    }
+
+    optionView(attr, o) {
+        const selected = this.selection[attr.key] === o.value;
+        let price = 'Included';
+        if (o.premium > 0) {
+            price = '+' + this.money(o.premium);
+        }
+        const classes = ['option'];
+        if (selected) {
+            classes.push('selected');
+        }
+        if (!o.compatible) {
+            classes.push('other-changes');
+        }
+        return {
+            value: o.value,
+            key: attr.key + ':' + o.value,
+            attrKey: attr.key,
+            price,
+            note: !o.compatible && !selected ? 'Also changes other options' : '',
+            className: classes.join(' '),
+            checked: selected ? 'true' : 'false'
+        };
+    }
+
+    get specLines() {
+        if (!this.model) {
+            return [];
+        }
+        return this.model.lines.map((l) => ({
+            key: l.label,
+            label: l.label,
+            value: l.value,
+            price: l.amount > 0 ? '+' + this.money(l.amount) : ''
+        }));
+    }
+
+    get basePriceLabel() {
+        return this.model ? this.money(this.model.basePrice) : '';
+    }
+
+    get hasNotice() {
+        return this.notice.length > 0;
+    }
+
+    get presetOptions() {
+        return this.presets.map((p, i) => ({
+            value: String(i),
+            label: [p.screen_size, p.chip, p.cpu_cores + ' CPU', p.gpu_cores + ' GPU', p.unified_memory, p.storage, p.finish].join(' · ')
+        }));
+    }
+
+    get hasPresets() {
+        return this.presets.length > 0;
+    }
+
+    // Preview: finish colours the lid, screen size changes its proportions.
+    get lidClass() {
+        const finish = (this.selection.finish || '').toLowerCase().replace(/\s+/g, '-');
+        const size = (this.selection.screen_size || '').startsWith('16') ? 'size-16' : 'size-14';
+        return 'lid ' + finish + ' ' + size;
+    }
+
+    get baseClass() {
+        const finish = (this.selection.finish || '').toLowerCase().replace(/\s+/g, '-');
+        return 'deck ' + finish + ((this.selection.screen_size || '').startsWith('16') ? ' size-16' : ' size-14');
+    }
+
+    get screenSizeLabel() {
+        return this.selection.screen_size || '';
+    }
+
+    get chipLabel() {
+        return this.selection.chip || '';
+    }
+
+    get glassLabel() {
+        return this.selection.display_glass === 'Nano-texture' ? 'Nano-texture glass' : '';
+    }
+
+    get shareLink() {
+        const params = new URLSearchParams(this.selection).toString();
+        if (typeof window === 'undefined' || !window.location) {
+            return '?' + params;
+        }
+        return window.location.origin + window.location.pathname + '?' + params;
+    }
+
+    get copyLabel() {
+        return this.copied ? 'Link copied' : 'Copy link to this configuration';
+    }
+
+    get selectLabel() {
+        return this.busy ? 'Updating…' : 'Select this MacBook Pro';
+    }
+
+    get selectDisabled() {
+        return this.busy;
+    }
+
+    // ---- actions ---------------------------------------------------------------------------------
+
+    async handleOption(event) {
+        const { key, value } = event.currentTarget.dataset;
+        if (this.busy || this.selection[key] === value) {
+            return;
+        }
+        await this.run(() => choose({ selection: this.selection, key, value }));
+    }
+
+    async handlePreset(event) {
+        const preset = this.presets[Number(event.target.value)];
+        if (preset) {
+            await this.run(() => evaluate({ selection: preset }));
+        }
+    }
+
+    handleReset() {
+        return this.run(() => getModel());
+    }
+
+    async run(call) {
+        this.busy = true;
+        this.chosen = false;
+        this.copied = false;
+        try {
+            const model = await call();
+            this.apply(model);
+            this.notice = model.changes || [];
+            this.errorMessage = undefined;
+        } catch (e) {
+            this.errorMessage = this.messageOf(e);
+        } finally {
+            this.busy = false;
+        }
+    }
+
+    handleSelect() {
+        this.chosen = true;
+        // The next step (quote or cart) listens for this. Nothing is created in Salesforce here.
+        this.dispatchEvent(
+            new CustomEvent('configurationselected', {
+                detail: {
+                    selection: { ...this.selection },
+                    total: this.model.total,
+                    currencyCode: this.model.currencyCode,
+                    summary: this.model.summary
+                }
+            })
+        );
+    }
+
+    handleEdit() {
+        this.chosen = false;
+    }
+
+    async handleCopy() {
+        try {
+            await navigator.clipboard.writeText(this.shareLink);
+            this.copied = true;
+        } catch {
+            this.copied = false;
+        }
+    }
+
+    handleDismissNotice() {
+        this.notice = [];
+    }
+
+    handleRetry() {
+        this.errorMessage = undefined;
+        this.loading = true;
+        this.start();
+    }
+}

@@ -1,0 +1,6 @@
+{
+  "apiName" : "Check_Password",
+  "type" : "sfdc_cms__route",
+  "path" : "routes",
+  "contentKey" : "MCHNLSE4PUTJGD3B4A7IM4BVNY2Q"
+}
