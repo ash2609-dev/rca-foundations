@@ -4,9 +4,21 @@
  */
 public with sharing class RLM_MbpCheckoutController {
     @AuraEnabled
-    public static RLM_MbpCheckoutService.Confirmation placeOrder(Map<String, String> selection, Map<String, String> contact) {
+    public static void prepareCustomer(String cartId, String cartToken, Map<String, String> contact) {
         try {
-            return RLM_MbpCheckoutService.placeOrder(selection, contact);
+            RLM_MbpCheckoutService.prepareCustomer(cartId, cartToken, contact);
+        } catch (RLM_MbpCheckoutService.CheckoutException e) {
+            throw fail(e.getMessage());
+        } catch (Exception e) {
+            System.debug(LoggingLevel.ERROR, 'prepareCustomer: ' + e.getMessage() + ' ' + e.getStackTraceString());
+            throw fail('We could not save your details. Please try again in a moment.');
+        }
+    }
+
+    @AuraEnabled
+    public static RLM_MbpCheckoutService.Confirmation placeOrder(String cartId, String cartToken) {
+        try {
+            return RLM_MbpCheckoutService.placeOrder(cartId, cartToken);
         } catch (RLM_MbpCheckoutService.CheckoutException e) {
             throw fail(e.getMessage());
         } catch (Exception e) {

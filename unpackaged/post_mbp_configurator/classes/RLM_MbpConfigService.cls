@@ -1,24 +1,24 @@
 /**
- * MacBook Pro PROLED XDR configuration service.
+ * MacBook Pro PROLED XDR configuration, served by Revenue Cloud.
  *
- * One service behind every front end: the community page (RLM_MbpConfiguratorController through the
- * rlmMbpConfigurator LWC) and the AI agent action (RLM_AI_MbpConfiguratorAction) both call it, so a
- * price or a rule is decided in exactly one place.
+ * One service behind every front end: the community page (RLM_MbpConfiguratorController, rlmMbpConfigurator LWC) and the AI
+ * agent action (RLM_AI_MbpConfiguratorAction) both call it.
  *
- * Rules (attributes, defaults, valid combinations, power adapter) come from RLM_MbpConfigRules, which is
- * generated from the same capture that builds the CML constraint model. Prices come from the org:
- * the base price book entry and the attribute-based adjustments loaded by the mbp-pricing plan.
- * The price list is read by a narrow system-mode reader (see PriceReader) because external users cannot
- * see attribute-based adjustments through sharing; the user still needs access to this class, which is
- * what the RLM_MbpConfigurator permission set grants.
- *
- * This service decides what is configurable and what it costs. It does not create a quote or an order.
+ * This class contains NO rule and NO price. It asks Revenue Cloud:
+ *   - what to show (attributes, labels, groups, options, defaults): Product Discovery, POST /connect/cpq/products/{id};
+ *   - which combinations work and what they cost: the cart is a real draft Quote. Place Sales Transaction creates it with
+ *     configurationMethod Force, and applies each choice as an attribute PATCH, so the constraint model (CML) and the pricing
+ *     procedure run exactly as they do in the quote UI. The result is read back from the quote lines Revenue Cloud saved;
+ *   - which options to grey out: the uiTreatments the Configurator API (POST /connect/cpq/configurator/actions/configure) returns.
+ * Calls go through RLM_MbpRcaClient (Named Credential), reads of the saved cart through RLM_MbpCartStore.
  */
 public with sharing class RLM_MbpConfigService {
     public class Option {
         @AuraEnabled public String value;
+        /** Price of this option when it is the selected one (what Revenue Cloud priced); null for the others. */
         @AuraEnabled public Decimal premium;
-        @AuraEnabled public Boolean compatible;
+        /** False when the constraint model says this value does not work with the current choices. */
+        @AuraEnabled public Boolean compatible = true;
     }
 
     public class Attr {
@@ -27,21 +27,25 @@ public with sharing class RLM_MbpConfigService {
         @AuraEnabled public String label;
         @AuraEnabled public String step;
         @AuraEnabled public Boolean required;
-        @AuraEnabled public Boolean constrained;
+        @AuraEnabled public Boolean constrained = true;
         @AuraEnabled public String defaultValue;
         @AuraEnabled public List<Option> options = new List<Option>();
+        public Integer sequence;
+        public Id definitionId;
+        public String devName;
+        public String name;
+        public Map<String, Id> valueIds = new Map<String, Id>();
+        public List<String> valueOrder = new List<String>();
     }
 
     public class Line {
         @AuraEnabled public String label;
         @AuraEnabled public String value;
         @AuraEnabled public Decimal amount;
-        /** SKU of the price component product that carries this line's premium; null when the attribute has none. */
         @AuraEnabled public String sku;
     }
 
     public class Result {
-        /** False when the requested selection was not a valid combination and had to be repaired. */
         @AuraEnabled public Boolean valid = true;
         @AuraEnabled public Map<String, String> selection = new Map<String, String>();
         @AuraEnabled public List<String> changes = new List<String>();
@@ -53,6 +57,9 @@ public with sharing class RLM_MbpConfigService {
         @AuraEnabled public String adapter;
         @AuraEnabled public String adapterSku;
         @AuraEnabled public String summary;
+        /** The Revenue Cloud quote that holds this configuration, and the secret that opens it. */
+        @AuraEnabled public String cartId;
+        @AuraEnabled public String cartToken;
     }
 
     public class Requirements {
@@ -60,481 +67,460 @@ public with sharing class RLM_MbpConfigService {
         public Integer minMemoryGb;
         public Integer minStorageTb;
         public Decimal maxBudget;
-        /** 'cheapest' (default) or 'performance'. */
         public String goal;
     }
 
     public class ConfigException extends Exception {
     }
 
-    /**
-     * Reads the price list. This is the one place that runs without sharing and without field-level
-     * security, on purpose: for external (site) users the attribute-based adjustment rules and schedules
-     * are Private, so a user-mode read would return the base price with every premium silently missing
-     * and quote a wrong total. Every query below is fixed to the configurator's own SKUs and returns only
-     * list prices, which the configurator shows to its users anyway. Nothing here reads or writes any
-     * other record.
-     */
-    private without sharing class PriceReader {
-        List<SObject> run(String soql, Map<String, Object> binds) {
-            return Database.queryWithBinds(soql, binds, AccessLevel.SYSTEM_MODE);
-        }
-    }
-
-    private static List<SObject> priceQuery(String soql, Map<String, Object> binds) {
-        return new PriceReader().run(soql, binds);
-    }
-
-    private static Map<String, Object> rulesCache;
-    private static Map<String, Decimal> premiumCache;
-    private static Decimal baseCache;
+    /** Ready-made starting points shown as chips. Only values: every one is applied through Revenue Cloud, which has the final say. */
+    private static final List<Map<String, String>> PRESETS = new List<Map<String, String>>{
+        new Map<String, String>{ 'screen_size' => '14-inch', 'chip' => 'M5 Pro', 'unified_memory' => '24GB', 'storage' => '1TB' },
+        new Map<String, String>{ 'screen_size' => '16-inch', 'chip' => 'M5 Pro', 'unified_memory' => '48GB', 'storage' => '1TB' },
+        new Map<String, String>{ 'screen_size' => '14-inch', 'chip' => 'M5 Max', 'unified_memory' => '36GB', 'storage' => '2TB' },
+        new Map<String, String>{ 'screen_size' => '16-inch', 'chip' => 'M5 Max', 'gpu_cores' => '40-core', 'unified_memory' => '48GB', 'storage' => '2TB' }
+    };
 
     // ---- public API ------------------------------------------------------------------------------
 
-    /** The full model for the first paint: attributes, options with premiums, defaults, base price, presets. */
-    public static Result getModel() {
-        return evaluate(new Map<String, String>());
-    }
-
     public static List<Map<String, String>> presets() {
-        List<Map<String, String>> out = new List<Map<String, String>>();
-        for (Object p : (List<Object>) rules().get('presets')) {
-            Map<String, String> row = new Map<String, String>();
-            for (String k : ((Map<String, Object>) p).keySet()) {
-                row.put(k, String.valueOf(((Map<String, Object>) p).get(k)));
-            }
-            out.add(row);
-        }
-        return out;
+        return PRESETS;
     }
 
-    /** Price and validate a selection. Missing values take the default; an invalid combination is repaired. */
+    /** First paint: a new cart on the defaults. */
+    public static Result getModel() {
+        return evaluate(new Map<String, String>(), true);
+    }
+
+    /** Start a cart on the requested values; Revenue Cloud repairs what does not fit and res.changes says what moved. */
     public static Result evaluate(Map<String, String> requested) {
-        Map<String, String> sel = normalise(requested);
-        Result res = new Result();
-        List<List<String>> cfgs = configs();
-        if (matches(sel, cfgs).isEmpty()) {
-            res.valid = false;
-            // A value the caller named outweighs one filled in from the default, so defaults give way first.
-            Map<String, Integer> weights = new Map<String, Integer>();
-            for (String k : strings(rules().get('constrained'))) {
-                weights.put(k, requested != null && String.isNotBlank(requested.get(k)) ? 10 : 1);
+        return evaluate(requested, true);
+    }
+
+    /** keepCart false prices a configuration for the agent and removes the cart again. */
+    public static Result evaluate(Map<String, String> requested, Boolean keepCart) {
+        Model model = loadModel();
+        RLM_MbpCartStore.Root root = RLM_MbpCartStore.root();
+        String token = RLM_MbpCartStore.newToken();
+        Id cartId = startCart(root, token);
+        try {
+            Result res = apply(model, cartId, token, requested == null ? new Map<String, String>() : requested);
+            if (!keepCart) {
+                ephemeral.add(cartId);
+                res.cartId = null;
+                res.cartToken = null;
             }
-            repair(sel, cfgs, weights, res.changes);
+            return res;
+        } catch (Exception e) {
+            // Do not leave a half-made cart behind.
+            ephemeral.add(cartId);
+            throw e;
         }
-        return fill(res, sel);
     }
 
     /**
-     * The user picked key=value. Keep every other choice that still works with it, and change the
-     * fewest others (cheapest wins a tie) when it does not. res.changes says what moved.
+     * Carts to delete once the request's API calls are done. Deleting at once would be a write before the next callout, which
+     * Apex forbids, and an agent action may price several requests in one transaction. The entry points call cleanUp last.
      */
-    public static Result choose(Map<String, String> current, String key, String value) {
-        Map<String, Object> attr = attribute(key);
-        if (attr == null) {
+    private static List<Id> ephemeral = new List<Id>();
+
+    public static void cleanUp() {
+        List<Id> ids = ephemeral;
+        ephemeral = new List<Id>();
+        for (Id cartId : ids) {
+            try {
+                RLM_MbpCartStore.remove(cartId);
+            } catch (Exception e) {
+                System.debug(LoggingLevel.WARN, 'MBP cart cleanup failed: ' + e.getMessage());
+            }
+        }
+    }
+
+    /** The cart as Revenue Cloud saved it, for the order step (price, lines, adapter). */
+    public static Result describeCart(Id cartId, String token) {
+        return describe(loadModel(), cartId, token, new Set<String>());
+    }
+
+    /** The visitor picked key=value on an existing cart. Revenue Cloud moves whatever else has to move. */
+    public static Result choose(String cartId, String token, String key, String value) {
+        RLM_MbpCartStore.verify(cartId, token);
+        Model model = loadModel();
+        Attr a = model.byKey.get(key);
+        if (a == null) {
             throw new ConfigException('Unknown option: ' + key);
         }
-        if (!strings(attr.get('values')).contains(value)) {
-            throw new ConfigException(value + ' is not an option for ' + attr.get('label'));
+        if (!a.valueIds.containsKey(value)) {
+            throw new ConfigException(value + ' is not an option for ' + a.label);
         }
-        Map<String, String> sel = normalise(current);
-        sel.put(key, value);
-        Result res = new Result();
-        List<List<String>> cfgs = configs();
-        if (isConstrained(key) && matches(sel, cfgs).isEmpty()) {
-            res.valid = false;
-            // The pick is final; the rest of the current selection gives way as little as possible.
-            Map<String, Integer> weights = new Map<String, Integer>();
-            for (String k : strings(rules().get('constrained'))) {
-                weights.put(k, k == key ? 1000 : 10);
+        Map<String, String> before = selectionOf(model, RLM_MbpCartStore.read((Id) cartId));
+        Result res = apply(model, (Id) cartId, token, new Map<String, String>{ key => value });
+        res.changes = new List<String>();
+        for (String k : res.selection.keySet()) {
+            if (k != key && before.get(k) != res.selection.get(k)) {
+                res.changes.add(model.byKey.get(k).label + ' changed to ' + res.selection.get(k));
             }
-            repair(sel, cfgs, weights, res.changes);
         }
-        return fill(res, sel);
+        return res;
     }
 
-    /** Find the best configuration for stated needs (agent entry point). Null when nothing fits. */
+    /** Agent entry point: the best configuration for stated needs. Null when nothing fits the budget. */
     public static Result recommend(Requirements req) {
-        Map<String, String> base = normalise(req.fixed);
-        List<String> constrained = strings(rules().get('constrained'));
-        Map<String, String> bestSel = null;
-        Decimal bestPrice;
-        for (List<String> cfg : configs()) {
-            Boolean ok = true;
-            for (Integer i = 0; i < constrained.size(); i++) {
-                String want = req.fixed == null ? null : req.fixed.get(constrained[i]);
-                if (String.isNotBlank(want) && want != cfg[i]) {
-                    ok = false;
-                }
+        Model model = loadModel();
+        Map<String, String> want = new Map<String, String>(req.fixed == null ? new Map<String, String>() : req.fixed);
+        if (req.minMemoryGb != null && !want.containsKey('unified_memory')) {
+            String v = smallestAtLeast(model.byKey.get('unified_memory'), req.minMemoryGb);
+            if (v == null) {
+                return null;
             }
-            if (!ok) {
-                continue;
-            }
-            Map<String, String> sel = base.clone();
-            for (Integer i = 0; i < constrained.size(); i++) {
-                sel.put(constrained[i], cfg[i]);
-            }
-            if (req.minMemoryGb != null && leadingInt(sel.get('unified_memory')) < req.minMemoryGb) {
-                continue;
-            }
-            if (req.minStorageTb != null && leadingInt(sel.get('storage')) < req.minStorageTb) {
-                continue;
-            }
-            Decimal price = total(sel);
-            if (req.maxBudget != null && price > req.maxBudget) {
-                continue;
-            }
-            if (bestSel == null || better(req.goal, sel, price, bestSel, bestPrice)) {
-                bestSel = sel;
-                bestPrice = price;
-            }
+            want.put('unified_memory', v);
         }
-        if (bestSel == null) {
+        if (req.minStorageTb != null && !want.containsKey('storage')) {
+            String v = smallestAtLeast(model.byKey.get('storage'), req.minStorageTb);
+            if (v == null) {
+                return null;
+            }
+            want.put('storage', v);
+        }
+        if ('performance'.equalsIgnoreCase(req.goal) && !want.containsKey('chip')) {
+            List<String> chips = model.byKey.get('chip').valueOrder;
+            want.put('chip', chips[chips.size() - 1]);
+        }
+        Result res = evaluate(want, false);
+        if (req.maxBudget != null && res.total > req.maxBudget) {
             return null;
         }
-        return fill(new Result(), bestSel);
+        return res;
     }
 
-    // ---- rules and prices ------------------------------------------------------------------------
+    // ---- Revenue Cloud calls -----------------------------------------------------------------------
 
-    private static Map<String, Object> rules() {
-        if (rulesCache == null) {
-            rulesCache = (Map<String, Object>) JSON.deserializeUntyped(RLM_MbpConfigRules.RULES);
+    /** Product Discovery: what the page offers. */
+    private static Model loadModel() {
+        RLM_MbpCartStore.Root root = RLM_MbpCartStore.root();
+        Map<String, Object> resp = RLM_MbpRcaClient.post(
+            '/connect/cpq/products/' + root.productId,
+            new Map<String, Object>{ 'enablePricing' => false, 'enableQualification' => false }
+        );
+        return fill((Map<String, Object>) resp.get('result'), new Model());
+    }
+
+    private static final Map<String, Object> PLACE_PREFS = new Map<String, Object>{
+        'pricingPref' => 'System',
+        'catalogRatesPref' => 'Skip',
+        'taxPref' => 'Skip'
+    };
+
+    private static Map<String, Object> configurationPref(Boolean addDefaults) {
+        return new Map<String, Object>{
+            'configurationMethod' => 'Force',
+            'configurationOptions' => new Map<String, Object>{
+                'executeConfigurationRules' => true,
+                'validateProductCatalog' => true,
+                'validateAmendRenewCancel' => false,
+                'addDefaultConfiguration' => addDefaults
+            }
+        };
+    }
+
+    private static Map<String, Object> place(Boolean addDefaults, List<Object> records) {
+        Map<String, Object> body = new Map<String, Object>(PLACE_PREFS);
+        body.put('configurationPref', configurationPref(addDefaults));
+        body.put('graph', new Map<String, Object>{ 'graphId' => 'mbp', 'records' => records });
+        Map<String, Object> resp = RLM_MbpRcaClient.post('/connect/rev/sales-transaction/actions/place', body);
+        if (resp.get('isSuccess') != true) {
+            List<Object> errs = (List<Object>) resp.get('errorResponse');
+            String msg = errs == null || errs.isEmpty() ? JSON.serialize(resp) : String.valueOf(((Map<String, Object>) errs[0]).get('message'));
+            System.debug(LoggingLevel.ERROR, 'MBP Place Sales Transaction refused: ' + msg);
+            throw new ConfigException('We could not price that configuration. Please try another choice.');
         }
-        return rulesCache;
+        return resp;
     }
 
-    private static List<Map<String, Object>> attributes() {
-        List<Map<String, Object>> out = new List<Map<String, Object>>();
-        for (Object o : (List<Object>) rules().get('attributes')) {
-            out.add((Map<String, Object>) o);
+    private static Id startCart(RLM_MbpCartStore.Root root, String token) {
+        Map<String, Object> resp = place(
+            true,
+            new List<Object>{
+                new Map<String, Object>{
+                    'referenceId' => 'refQuote',
+                    'record' => new Map<String, Object>{
+                        'attributes' => new Map<String, Object>{ 'type' => 'Quote', 'method' => 'POST' },
+                        'Name' => RLM_MbpCartStore.CART_PREFIX + token,
+                        'QuoteAccountId' => root.accountId,
+                        'Pricebook2Id' => root.pricebookId
+                    }
+                },
+                new Map<String, Object>{
+                    'referenceId' => 'refLine',
+                    'record' => new Map<String, Object>{
+                        'attributes' => new Map<String, Object>{ 'type' => 'QuoteLineItem', 'method' => 'POST' },
+                        'QuoteId' => '@{refQuote.id}',
+                        'Product2Id' => root.productId,
+                        'PricebookEntryId' => root.entryId,
+                        'Quantity' => 1
+                    }
+                }
+            }
+        );
+        return (Id) resp.get('salesTransactionId');
+    }
+
+    /** Change one attribute of the root line through Place Sales Transaction (rules and pricing re-run on the platform). */
+    private static void setAttribute(Id quoteId, RLM_MbpCartStore.LineRow root, RLM_MbpCartStore.AttrRow row, String value, Id valueId) {
+        place(
+            false,
+            new List<Object>{
+                new Map<String, Object>{
+                    'referenceId' => 'q',
+                    'record' => new Map<String, Object>{ 'attributes' => new Map<String, Object>{ 'type' => 'Quote', 'method' => 'PATCH', 'id' => quoteId } }
+                },
+                new Map<String, Object>{
+                    'referenceId' => 'l',
+                    'record' => new Map<String, Object>{ 'attributes' => new Map<String, Object>{ 'type' => 'QuoteLineItem', 'method' => 'PATCH', 'id' => root.id } }
+                },
+                new Map<String, Object>{
+                    'referenceId' => 'a',
+                    'record' => new Map<String, Object>{
+                        'attributes' => new Map<String, Object>{ 'type' => 'QuoteLineItemAttribute', 'method' => 'PATCH', 'id' => row.id },
+                        'AttributeValue' => value,
+                        'AttributePicklistValueId' => valueId
+                    }
+                }
+            }
+        );
+    }
+
+    /** The Configurator API reports which picklist values the constraint model hides for the cart as it stands. */
+    private static Set<String> hiddenValues(Id quoteId) {
+        Set<String> hidden = new Set<String>();
+        try {
+            Map<String, Object> resp = RLM_MbpRcaClient.post(
+                '/connect/cpq/configurator/actions/configure',
+                new Map<String, Object>{
+                    'transactionId' => quoteId,
+                    'configuratorOptions' => new Map<String, Object>{
+                        'executeConfigurationRules' => true,
+                        'executePricing' => false,
+                        'addDefaultConfiguration' => false,
+                        'returnProductCatalogData' => false
+                    }
+                }
+            );
+            for (Object o : (List<Object>) (resp.get('uiTreatments') == null ? new List<Object>() : resp.get('uiTreatments'))) {
+                Map<String, Object> t = (Map<String, Object>) o;
+                Map<String, Object> d = (Map<String, Object>) t.get('details');
+                if ('hide' == t.get('uiTreatmentType') && 'attribute_picklist_value' == t.get('uiTreatmentTarget') && d != null) {
+                    hidden.add(d.get('attributeId') + '|' + d.get('attributePicklistValueId'));
+                }
+            }
+        } catch (Exception e) {
+            // The rules still run on every change (Place enforces them); only the greying-out is lost.
+            System.debug(LoggingLevel.WARN, 'MBP configurator uiTreatments unavailable: ' + e.getMessage());
         }
-        return out;
+        return hidden;
     }
 
-    private static Map<String, Object> attribute(String key) {
-        for (Map<String, Object> a : attributes()) {
-            if (a.get('key') == key) {
-                return a;
+    // ---- cart to result --------------------------------------------------------------------------
+
+    /** Apply the wanted values one at a time (the model's own order), then describe the cart Revenue Cloud saved. */
+    private static Result apply(Model model, Id cartId, String token, Map<String, String> wanted) {
+        for (Attr a : model.attrs) {
+            String v = wanted.get(a.key);
+            if (String.isBlank(v)) {
+                continue;
+            }
+            if (!a.valueIds.containsKey(v)) {
+                throw new ConfigException(v + ' is not an option for ' + a.label);
+            }
+            List<RLM_MbpCartStore.LineRow> rows = RLM_MbpCartStore.read(cartId);
+            RLM_MbpCartStore.LineRow root = rootOf(rows);
+            RLM_MbpCartStore.AttrRow cur = attrRow(root, a);
+            if (cur == null) {
+                throw new ConfigException('The configuration could not be read back. Please try again.');
+            }
+            if (cur.value == v) {
+                continue;
+            }
+            setAttribute(cartId, root, cur, v, a.valueIds.get(v));
+        }
+        Result res = describe(model, cartId, token, hiddenValues(cartId));
+        for (String k : wanted.keySet()) {
+            if (String.isNotBlank(wanted.get(k)) && res.selection.get(k) != wanted.get(k)) {
+                res.valid = false;
+            }
+        }
+        if (!res.valid) {
+            for (String k : wanted.keySet()) {
+                if (String.isNotBlank(wanted.get(k)) && res.selection.get(k) != wanted.get(k)) {
+                    res.changes.add(model.byKey.get(k).label + ' changed to ' + res.selection.get(k));
+                }
+            }
+        }
+        return res;
+    }
+
+    private static RLM_MbpCartStore.LineRow rootOf(List<RLM_MbpCartStore.LineRow> rows) {
+        for (RLM_MbpCartStore.LineRow r : rows) {
+            if (r.parentId == null) {
+                return r;
+            }
+        }
+        throw new ConfigException('The configuration could not be read back. Please try again.');
+    }
+
+    private static RLM_MbpCartStore.AttrRow attrRow(RLM_MbpCartStore.LineRow line, Attr a) {
+        for (RLM_MbpCartStore.AttrRow r : line.attrs) {
+            if (r.name == a.name) {
+                return r;
             }
         }
         return null;
     }
 
-    private static Boolean isConstrained(String key) {
-        return strings(rules().get('constrained')).contains(key);
-    }
-
-    private static List<List<String>> configs() {
-        List<List<String>> out = new List<List<String>>();
-        for (Object row : (List<Object>) rules().get('configs')) {
-            out.add(strings(row));
-        }
-        return out;
-    }
-
-    private static List<String> strings(Object listOfStrings) {
-        List<String> out = new List<String>();
-        for (Object o : (List<Object>) listOfStrings) {
-            out.add(String.valueOf(o));
-        }
-        return out;
-    }
-
-    private static Boolean multiCurrency() {
-        return Schema.getGlobalDescribe().get('PricebookEntry').getDescribe().fields.getMap().containsKey('currencyisocode');
-    }
-
-    /** Test seam: the real SKU is unique and already loaded in the org, so a test cannot create it. */
-    @TestVisible
-    private static String skuOverride;
-
-    /** Test seam: the standard price book is not visible to a test, so a test names the book to read. */
-    @TestVisible
-    private static Id pricebookOverride;
-
-    public static String rootSku() {
-        return skuOverride != null ? skuOverride : String.valueOf(rules().get('sku'));
-    }
-
-    /** Test seam: the price query needs Revenue Cloud setup data, so tests inject the price table instead. */
-    @TestVisible
-    private static void usePrices(Decimal base, Map<String, Decimal> premiums) {
-        baseCache = base;
-        premiumCache = premiums;
-    }
-
-    /** Loads the base price and every attribute premium once per transaction. */
-    private static void loadPrices() {
-        if (premiumCache != null) {
-            return;
-        }
-        Map<String, Object> binds = new Map<String, Object>{ 'sku' => rootSku() };
-        String cur = UserInfo.getDefaultCurrency();
-        String curFilter = '';
-        if (multiCurrency()) {
-            binds.put('cur', cur);
-            curFilter = ' AND CurrencyIsoCode = :cur';
-        }
-        String bookFilter = 'Pricebook2.IsStandard = true';
-        if (pricebookOverride != null) {
-            binds.put('book', pricebookOverride);
-            bookFilter = 'Pricebook2Id = :book';
-        }
-        List<SObject> pbe = priceQuery(
-            'SELECT UnitPrice FROM PricebookEntry WHERE Product2.StockKeepingUnit = :sku AND ' + bookFilter +
-            ' AND IsActive = true' + curFilter + ' ORDER BY UnitPrice DESC LIMIT 1',
-            binds);
-        if (pbe.isEmpty()) {
-            throw new ConfigException('No active standard price book entry for ' + binds.get('sku') + '. Load the mbp-pricing plan.');
-        }
-        baseCache = (Decimal) pbe[0].get('UnitPrice');
-
-        Set<String> skus = new Set<String>();
-        Map<String, String> keyByCode = new Map<String, String>();
-        for (Map<String, Object> a : attributes()) {
-            if (a.get('priceSku') != null) {
-                skus.add(String.valueOf(a.get('priceSku')));
-                keyByCode.put(String.valueOf(a.get('code')), String.valueOf(a.get('key')));
-            }
-        }
-        binds.put('skus', skus);
-        List<SObject> conds = priceQuery(
-            'SELECT AttributeBasedAdjRuleId, StringValue, AttributeDefinition.Code FROM AttributeAdjustmentCondition' +
-            ' WHERE Product.StockKeepingUnit IN :skus',
-            binds);
-        Map<Id, String> labelByRule = new Map<Id, String>();
-        for (SObject c : conds) {
-            String code = (String) c.getSObject('AttributeDefinition').get('Code');
-            if (keyByCode.containsKey(code)) {
-                labelByRule.put((Id) c.get('AttributeBasedAdjRuleId'), keyByCode.get(code) + '|' + c.get('StringValue'));
-            }
-        }
-        binds.put('rules', labelByRule.keySet());
-        List<SObject> adjs = priceQuery(
-            'SELECT AttributeBasedAdjRuleId, AdjustmentType, AdjustmentValue FROM AttributeBasedAdjustment' +
-            ' WHERE AttributeBasedAdjRuleId IN :rules AND Product.StockKeepingUnit IN :skus' + curFilter,
-            binds);
-        premiumCache = new Map<String, Decimal>();
-        for (SObject adj : adjs) {
-            // Every adjustment the plan loads is an Override on a zero-priced component line, so the
-            // adjustment value is the premium. Anything else would need real price-waterfall logic.
-            if ((String) adj.get('AdjustmentType') == 'Override') {
-                premiumCache.put(labelByRule.get((Id) adj.get('AttributeBasedAdjRuleId')), (Decimal) adj.get('AdjustmentValue'));
-            }
-        }
-        // A configurator with a base price and no premiums would quote every option as included. Refuse
-        // to answer rather than show a total that is wrong.
-        if (premiumCache.isEmpty()) {
-            baseCache = null;
-            premiumCache = null;
-            throw new ConfigException('No attribute price adjustments found for ' + binds.get('sku') + '. Load the mbp-pricing plan.');
-        }
-    }
-
-    private static Decimal premium(String key, String value) {
-        loadPrices();
-        Decimal p = premiumCache.get(key + '|' + value);
-        return p == null ? 0 : p;
-    }
-
-    private static Decimal total(Map<String, String> sel) {
-        loadPrices();
-        Decimal t = baseCache;
-        for (Map<String, Object> a : attributes()) {
-            if (a.get('priceSku') != null) {
-                t += premium(String.valueOf(a.get('key')), sel.get(String.valueOf(a.get('key'))));
-            }
-        }
-        return t;
-    }
-
-    // ---- selection logic -------------------------------------------------------------------------
-
-    private static Map<String, String> normalise(Map<String, String> requested) {
+    private static Map<String, String> selectionOf(Model model, List<RLM_MbpCartStore.LineRow> rows) {
         Map<String, String> sel = new Map<String, String>();
-        for (Map<String, Object> a : attributes()) {
-            String key = String.valueOf(a.get('key'));
-            String v = requested == null ? null : requested.get(key);
-            sel.put(key, String.isNotBlank(v) && strings(a.get('values')).contains(v) ? v : String.valueOf(a.get('default')));
+        for (Attr a : model.attrs) {
+            RLM_MbpCartStore.AttrRow r = attrRow(rootOf(rows), a);
+            if (r != null) {
+                sel.put(a.key, r.value);
+            }
         }
         return sel;
     }
 
-    private static List<List<String>> matches(Map<String, String> sel, List<List<String>> cfgs) {
-        List<String> constrained = strings(rules().get('constrained'));
-        List<List<String>> out = new List<List<String>>();
-        for (List<String> cfg : cfgs) {
-            if (mismatches(sel, cfg, constrained).isEmpty()) {
-                out.add(cfg);
-            }
-        }
-        return out;
-    }
-
-    private static List<String> mismatches(Map<String, String> sel, List<String> cfg, List<String> constrained) {
-        List<String> bad = new List<String>();
-        for (Integer i = 0; i < constrained.size(); i++) {
-            if (sel.get(constrained[i]) != cfg[i]) {
-                bad.add(constrained[i]);
-            }
-        }
-        return bad;
-    }
-
-    /**
-     * Move sel onto the valid configuration that costs least to reach: the cost of a configuration is the sum
-     * of the weights of the attributes it changes, and the cheaper price wins a tie.
-     */
-    private static void repair(Map<String, String> sel, List<List<String>> cfgs, Map<String, Integer> weights, List<String> changes) {
-        List<String> constrained = strings(rules().get('constrained'));
-        List<String> best = null;
-        Integer bestCost = 999999;
-        Decimal bestPrice;
-        for (List<String> cfg : cfgs) {
-            Integer cost = 0;
-            for (String k : mismatches(sel, cfg, constrained)) {
-                cost += weights.get(k);
-            }
-            Map<String, String> trial = sel.clone();
-            for (Integer i = 0; i < constrained.size(); i++) {
-                trial.put(constrained[i], cfg[i]);
-            }
-            Decimal price = total(trial);
-            if (cost < bestCost || (cost == bestCost && price < bestPrice)) {
-                best = cfg;
-                bestCost = cost;
-                bestPrice = price;
-            }
-        }
-        if (best == null) {
-            throw new ConfigException('No valid configuration exists for the choice made.');
-        }
-        for (Integer i = 0; i < constrained.size(); i++) {
-            String key = constrained[i];
-            if (sel.get(key) != best[i]) {
-                changes.add(labelOf(key) + ' changed from ' + sel.get(key) + ' to ' + best[i] + ' to keep the configuration valid.');
-                sel.put(key, best[i]);
-            }
-        }
-    }
-
-    private static String labelOf(String key) {
-        return String.valueOf(attribute(key).get('label'));
-    }
-
-    private static Boolean better(String goal, Map<String, String> sel, Decimal price, Map<String, String> cur, Decimal curPrice) {
-        if (goal == 'performance') {
-            Integer a = leadingInt(sel.get('gpu_cores'));
-            Integer b = leadingInt(cur.get('gpu_cores'));
-            if (a != b) {
-                return a > b;
-            }
-            a = leadingInt(sel.get('unified_memory'));
-            b = leadingInt(cur.get('unified_memory'));
-            if (a != b) {
-                return a > b;
-            }
-            a = leadingInt(sel.get('storage'));
-            b = leadingInt(cur.get('storage'));
-            if (a != b) {
-                return a > b;
-            }
-        }
-        return price < curPrice;
-    }
-
-    private static Integer leadingInt(String s) {
-        return Integer.valueOf(s.replaceAll('[^0-9].*$', ''));
-    }
-
-    // ---- result assembly -------------------------------------------------------------------------
-
-    private static Result fill(Result res, Map<String, String> sel) {
-        loadPrices();
-        res.selection = sel;
+    private static Result describe(Model model, Id cartId, String token, Set<String> hidden) {
+        List<RLM_MbpCartStore.LineRow> rows = RLM_MbpCartStore.read(cartId);
+        RLM_MbpCartStore.LineRow root = rootOf(rows);
+        Result res = new Result();
+        res.cartId = cartId;
+        res.cartToken = token;
+        res.selection = selectionOf(model, rows);
         res.currencyCode = UserInfo.getDefaultCurrency();
-        res.basePrice = baseCache;
-        res.total = baseCache;
-
-        List<String> constrained = strings(rules().get('constrained'));
-        Map<String, Set<String>> compatible = new Map<String, Set<String>>();
-        for (String k : constrained) {
-            compatible.put(k, new Set<String>());
-        }
-        for (List<String> cfg : configs()) {
-            List<String> bad = mismatches(sel, cfg, constrained);
-            if (bad.size() <= 1) {
-                for (Integer i = 0; i < constrained.size(); i++) {
-                    if (bad.isEmpty() || bad[0] == constrained[i]) {
-                        compatible.get(constrained[i]).add(cfg[i]);
-                    }
-                }
+        res.basePrice = root.netUnitPrice * root.quantity;
+        Decimal total = res.basePrice;
+        Map<String, Decimal> premiumByKey = new Map<String, Decimal>();
+        for (RLM_MbpCartStore.LineRow r : rows) {
+            if (r.parentId != root.id) {
+                continue;
+            }
+            Decimal amount = r.netUnitPrice * r.quantity;
+            total += amount;
+            Attr owner = r.attrs.isEmpty() ? null : model.byName.get(r.attrs[0].name);
+            if (owner == null) {
+                // A component that is not an attribute premium: the power adapter Revenue Cloud picked for this chip.
+                res.adapter = r.name;
+                res.adapterSku = r.code;
+                continue;
+            }
+            premiumByKey.put(owner.key, amount);
+            if (amount != 0) {
+                Line ln = new Line();
+                ln.label = owner.label;
+                ln.value = r.attrs[0].value;
+                ln.amount = amount;
+                ln.sku = r.code;
+                res.lines.add(ln);
             }
         }
-
-        List<String> parts = new List<String>();
-        for (Map<String, Object> a : attributes()) {
-            String key = String.valueOf(a.get('key'));
-            Attr attr = new Attr();
-            attr.key = key;
-            attr.code = String.valueOf(a.get('code'));
-            attr.label = String.valueOf(a.get('label'));
-            attr.step = String.valueOf(a.get('step'));
-            attr.required = (Boolean) a.get('required');
-            attr.constrained = (Boolean) a.get('constrained');
-            attr.defaultValue = String.valueOf(a.get('default'));
-            for (String v : strings(a.get('values'))) {
+        res.total = total;
+        for (Attr a : model.attrs) {
+            Attr out = new Attr();
+            out.key = a.key;
+            out.code = a.code;
+            out.label = a.label;
+            out.step = a.step;
+            out.required = a.required;
+            out.defaultValue = a.defaultValue;
+            for (String v : a.valueOrder) {
                 Option o = new Option();
                 o.value = v;
-                o.premium = a.get('priceSku') == null ? 0 : premium(key, v);
-                o.compatible = !attr.constrained || compatible.get(key).contains(v);
-                attr.options.add(o);
+                o.compatible = !hidden.contains(a.definitionId + '|' + a.valueIds.get(v));
+                if (v == res.selection.get(a.key)) {
+                    o.premium = premiumByKey.containsKey(a.key) ? premiumByKey.get(a.key) : 0;
+                    o.compatible = true;
+                }
+                out.options.add(o);
             }
-            res.attributes.add(attr);
-            Line ln = new Line();
-            ln.label = attr.label;
-            ln.value = sel.get(key);
-            ln.amount = a.get('priceSku') == null ? 0 : premium(key, sel.get(key));
-            ln.sku = a.get('priceSku') == null ? null : String.valueOf(a.get('priceSku'));
-            res.lines.add(ln);
-            res.total += ln.amount;
-            parts.add(ln.value);
+            res.attributes.add(out);
         }
-        Map<String, Object> adapter = adapterFor(sel);
-        res.adapter = adapter == null ? null : adapter.get('watts') + 'W USB-C Power Adapter';
-        res.adapterSku = adapter == null ? null : String.valueOf(adapter.get('sku'));
-        res.summary = String.valueOf(rules().get('name')) + ': ' + String.join(parts, ', ') + '. ' + res.currencyCode + ' ' +
-            res.total.setScale(2).format() + '.';
+        List<String> parts = new List<String>();
+        for (Attr a : model.attrs) {
+            parts.add(res.selection.get(a.key));
+        }
+        res.summary = 'MacBook Pro with PROLED XDR display: ' + String.join(parts, ', ');
         return res;
     }
 
-    private static Map<String, Object> adapterFor(Map<String, String> sel) {
-        for (Object o : (List<Object>) rules().get('adapters')) {
-            Map<String, Object> ad = (Map<String, Object>) o;
-            if (whenMatches((Map<String, Object>) ad.get('when'), sel)) {
-                return ad;
+    private static String smallestAtLeast(Attr a, Integer min) {
+        String best;
+        Integer bestN;
+        for (String v : a.valueIds.keySet()) {
+            Integer n = Integer.valueOf(v.replaceAll('[^0-9]', ''));
+            if (n >= min && (bestN == null || n < bestN)) {
+                best = v;
+                bestN = n;
             }
         }
-        return null;
+        return best;
     }
 
-    private static Boolean whenMatches(Map<String, Object> cond, Map<String, String> sel) {
-        for (String k : cond.keySet()) {
-            if (k == 'any_of') {
-                Boolean anyOk = false;
-                for (Object alt : (List<Object>) cond.get(k)) {
-                    if (whenMatches((Map<String, Object>) alt, sel)) {
-                        anyOk = true;
-                    }
+    // ---- Product Discovery response to model ------------------------------------------------------
+
+    public class Model {
+        public List<Attr> attrs = new List<Attr>();
+        public Map<String, Attr> byKey = new Map<String, Attr>();
+        public Map<String, Attr> byName = new Map<String, Attr>();
+
+        public Attr add(Attr a) {
+            attrs.add(a);
+            byKey.put(a.key, a);
+            byName.put(a.name, a);
+            return a;
+        }
+    }
+
+    /** Picklist attributes a customer can change, grouped by their attribute category, in Revenue Cloud's order. */
+    private static Model fill(Map<String, Object> product, Model m) {
+        List<Attr> all = new List<Attr>();
+        for (Object co : (List<Object>) product.get('attributeCategories')) {
+            Map<String, Object> cat = (Map<String, Object>) co;
+            for (Object ro : (List<Object>) cat.get('records')) {
+                Map<String, Object> rec = (Map<String, Object>) ro;
+                if ('PICKLIST' != rec.get('dataType') || rec.get('isReadOnly') == true || rec.get('hidden') == true) {
+                    continue;
                 }
-                if (!anyOk) {
-                    return false;
+                Attr a = new Attr();
+                a.devName = String.valueOf(rec.get('developerName'));
+                a.key = a.devName.toLowerCase().removeStart('mbp_');
+                a.code = String.valueOf(rec.get('code'));
+                a.label = String.valueOf(rec.get('label'));
+                a.name = String.valueOf(rec.get('name'));
+                a.step = String.valueOf(cat.get('name'));
+                a.required = rec.get('isRequired') == true;
+                a.defaultValue = String.valueOf(rec.get('defaultValue'));
+                a.definitionId = (Id) rec.get('id');
+                a.sequence = Integer.valueOf(rec.get('sequence'));
+                Map<String, Object> pl = (Map<String, Object>) rec.get('attributePickList');
+                for (Object vo : (List<Object>) pl.get('values')) {
+                    Map<String, Object> v = (Map<String, Object>) vo;
+                    a.valueIds.put(String.valueOf(v.get('displayValue')), (Id) v.get('id'));
+                    a.valueOrder.add(String.valueOf(v.get('displayValue')));
                 }
-            } else if (!strings(cond.get(k)).contains(sel.get(k))) {
-                return false;
+                all.add(a);
             }
         }
-        return true;
+        // Sort by Revenue Cloud's own sequence (insertion sort: a handful of attributes).
+        for (Integer i = 1; i < all.size(); i++) {
+            Attr x = all[i];
+            Integer j = i - 1;
+            while (j >= 0 && all[j].sequence > x.sequence) {
+                all[j + 1] = all[j];
+                j--;
+            }
+            all[j + 1] = x;
+        }
+        for (Attr a : all) {
+            m.add(a);
+        }
+        return m;
     }
 }

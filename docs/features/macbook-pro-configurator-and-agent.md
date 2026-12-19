@@ -1,150 +1,121 @@
-# MacBook Pro configurator: community page, checkout, AI agent next
+# MacBook Pro configurator: community page, checkout and AI agent, on the Revenue Cloud APIs
 
-One rules-and-pricing service, two front ends. The community page (built) and the AI agent
-(planned, the action is built) both call `RLM_MbpConfigService`, so a price or a rule is
-decided once and the agent can never quote something the page would refuse.
+The page and the AI agent show **what Revenue Cloud says**: products and attributes from Product Discovery, valid
+combinations and prices from the constraint model and pricing procedure, the order from the platform's own
+quote-to-order action. Our code is a thin Apex layer that calls those APIs and shapes the answers for a UI or an
+agent. It contains no rule and no price.
+
+> History: the first version enforced rules and prices in a custom Apex engine generated from the same capture as the
+> constraint model. It was replaced because the UI must be served by Revenue Cloud, not by a parallel implementation
+> that has to be kept in step with it.
 
 ```
- Customer on the site                         Customer in chat (next task)
+ Customer on the site                         Customer in chat
           |                                              |
-  rlmMbpConfigurator (LWC)                   Agentforce service agent (Agent Script)
+  rlmMbpConfigurator (LWC)                   Agentforce service agent
           |                                              |
  RLM_MbpConfiguratorController            RLM_AI_MbpConfiguratorAction (@InvocableMethod)
           \                                             /
            +------------ RLM_MbpConfigService ---------+
-                |                                   |
-   RLM_MbpConfigRules (generated)        price list read from the org
-   attributes, defaults, 48 valid        base price (price book entry) +
-   combinations, power adapter           attribute-based adjustments
-        ^                                            ^
- apple-macbook-pro-capture.json            mbp-pricing SFDMU plan
- (also builds the CML constraint model)    (loaded into the org)
+                              |
+                       RLM_MbpRcaClient  --- Named Credential RLM_RcaApi (client credentials, integration user)
+                              |
+   +--------------------------+-----------------------------------------------+
+   | Product Discovery        | Place Sales Transaction        | Configurator  | createOrdersFromQuote
+   | POST /connect/cpq/       | POST /connect/rev/sales-       | POST /connect/| POST /actions/standard/
+   |   products/{id}          |   transaction/actions/place    |   cpq/config- |   createOrdersFromQuote
+   | what to show             | create cart, apply a choice    |   urator/...  | the order
+   |                          | (constraint model + pricing)   | greyed options|
+   +--------------------------+-----------------------------------------------+
 ```
 
-## What is built
+## How a visit works
 
-| Piece | Where | Notes |
-|---|---|---|
-| Rules generator | `scripts/mbp/build_configurator_rules.py` | Writes `RLM_MbpConfigRules.cls` from the same capture that builds the CML model. `--check` fails on drift. |
-| Service | `unpackaged/post_mbp_configurator/classes/RLM_MbpConfigService.cls` | `evaluate`, `choose`, `recommend`, `getModel`. No UI, no Ids. |
-| Page controller | `RLM_MbpConfiguratorController` | Thin `@AuraEnabled` wrapper; wraps errors for the UI. |
-| Agent action | `RLM_AI_MbpConfiguratorAction` | `Configure MacBook Pro PROLED XDR`: price mode and recommend mode. Text and numbers out, no record Ids. |
-| LWC | `lwc/rlmMbpConfigurator` | Three steps (Display, Performance, Memory and storage), live price, preview, presets, share link. Targets app, home and Experience Cloud pages. |
-| Checkout | `RLM_MbpCheckoutService`, `RLM_MbpCheckoutController`, `RLM_MbpOrderEmail` | Contact details in; Account, Contact and Draft Order out; confirmation email; thank-you lookup. See "Checkout" below. |
-| Thank-you page | `lwc/rlmMbpThankYou`, site page `/thank-you` | Order number, configuration, contact details. Found by a random token, never by order number. |
-| Order fields | `Order.Confirmation_Token__c`, `Order.Checkout_Details__c` | Token (unique) and the JSON of what the customer saw and submitted. |
-| Permission sets | `RLM_MbpConfigurator`, `RLM_MbpOrderAdmin` | Class access only; and read access to the two order fields for staff. |
-| Site | `unpackaged/post_mbp_configurator_site/` | "MacBook Configurator" LWR site, Home page holds the component. |
+1. **First paint.** Product Discovery returns the MacBook Pro with its attribute categories, attributes, labels, picklist
+   values, defaults and order. A draft **cart quote** is created with Place Sales Transaction
+   (`configurationMethod: Force`, `pricingPref: System`): the bundle expands with its default configuration and is
+   priced. The page shows what Revenue Cloud saved on that quote.
+2. **A choice.** One Place Sales Transaction PATCH sets the attribute on the root line. The platform runs the constraint
+   model (a chip change moves memory, storage, cores and the power adapter) and the pricing procedure (the attribute-based
+   premium lines). The page reads the saved lines back and says what else moved. The Configurator API's `uiTreatments`
+   mark options the model hides for the current choices.
+3. **Prices.** The total is the root line plus the component lines Revenue Cloud priced. Only the *selected* option shows a
+   price: Revenue Cloud prices a configuration, not an option, and the page does not guess what an unselected option would
+   cost.
+4. **Checkout.** `prepareCustomer` finds or creates the Account and Contact and attaches them to the cart quote (records
+   only). `placeOrder` asks Revenue Cloud for the order (`createOrdersFromQuote`), checks the order total equals the priced
+   cart, sends the confirmation email and stores what was submitted on the quote. Two steps because Apex cannot call an API
+   after writing records in the same request.
+5. **Thank-you page.** Found by the 128-bit token only, shows what was submitted plus the order number.
 
-### How selection behaves
-
-Every option is always clickable. If the pick does not fit the rest of the configuration (for
-example 16-inch has no 15-core chip), the service keeps what still works, changes the fewest other
-choices (the customer's explicit picks outweigh defaults, the cheaper result wins a tie) and the page
-says what moved. Options that would move something else are drawn dashed with "Also changes other
-options". No dead ends, no silent changes.
-
-### Checkout
-
-After "Select this MacBook Pro" the customer enters first name, last name and email (phone and company
-optional) and places the order. The service then, in one transaction:
-
-1. validates the contact on the server and refuses an invalid configuration (it re-prices from the service;
-   the browser's total is never used);
-2. reuses a Contact with the same email, or creates an Account (the company, else the person's name) and a
-   Contact. An existing Contact is never changed from site input, and the standard duplicate rules do not
-   block a second person from the same company;
-3. creates a **Draft** Order with flat lines: the bundle at its base price, one line per price premium, and
-   the power adapter, then checks the saved total equals the configured price (and rolls everything back if
-   not);
-4. emails the confirmation with the order number and a link to the thank-you page. A mail failure never
-   undoes the order; the thank-you page says whether the email went out.
-
-The thank-you page opens from `/thank-you?t=<128-bit token>`. It shows what was *submitted*, kept on the
-order, not a stored contact record, so knowing someone's email does not reveal their stored details.
-
-Guards: a hidden form field, and at most 5 orders per email address per hour. There is **no CAPTCHA**:
-add one before this faces the open internet.
-
-**What the order is not.** It is a Draft with flat lines, not a configured bundle placed through the Place
-Sales Transaction API (still blocked, below) and not activated, so no fulfilment, billing or assets follow.
-Direct inserts work in this org (`OrderItem.ListPrice` must equal the price book entry's price, so the
-configured price goes in `UnitPrice`).
-
-### Prices
-
-Read from the org: the Standard Price Book entry for `MBP-PROLED-XDR` plus the attribute-based
-adjustments of the seven `MBP-PRC-*` components (the `mbp-pricing` plan). The service refuses to answer
-when it finds a base price but no adjustments, rather than quote every option as "Included".
+The cart quote's `Name` is `MBP web cart <token>`. A cart is opened only with its Id **and** that secret (`RLM_MbpCartStore`),
+so a guessed Id opens nothing.
 
 ## Decisions worth knowing
 
-1. **The page does not call the Product Configurator API yet.** The runtime configurator needs a
-   context mapping that this org does not have: placing an order earlier failed with
-   `ConstraintEngineNodeStatus ... not mapped to the active context definition`. The service therefore
-   enforces the same rules from the generated capture. They are generated from one source, and `tests/test_mbp_model.py` checks that they accept exactly the
-   48 combinations the CML evaluator accepts, out of all 640. They are still a copy of the CML rules, not the engine itself.
-   When the context mapping is fixed, the service can delegate `evaluate` to the Configurator API and
-   the page and the agent will not change.
-2. **The price list is read in system mode.** For external users the adjustment rules and schedules
-   are Private (`EntityDefinition.ExternalSharingModel`), so a user-mode read returned base price with
-   no premiums. `PriceReader` is a small `without sharing` inner class, fixed to this product's SKUs,
-   returning prices only. Everything else in the service is `with sharing`.
-3. **Checkout needs guests, which is a deliberate opening of the site.** Taking an order from someone with
-   no account means anonymous visitors reach the Apex entry points. The checked-in site metadata has public
-   access on (`AUTHENTICATED_WITH_PUBLIC_ACCESS`, Home and Thank You pages `Public`) and the guest profile has
-   class access to the two controllers only. `RLM_MbpCheckoutService` runs `without sharing` so it can write
-   for a guest; its limits are in the class header. Deploying this was held back for approval (below).
-4. **Field-level security still applies in system mode here.** In this org a custom Order field was invisible
-   to Apex until the running user had field access, even in `without sharing` code. So the guest profile may
-   also need read and edit on the two Order fields; confirm by testing as a guest before relying on it.
-5. **Currency.** The org's default currency is EUR and the prices were authored as illustrative USD
-   figures; the single-currency org shows them in EUR. Prices are illustrative either way.
+1. **Named Credential, client credentials, integration user.** The APIs are this org's own REST resources; an anonymous
+   visitor has no API session, so the credential is the identity. Consequence: whatever the integration user can do, the
+   page's Apex can do for an anonymous visitor. Keep that user narrow (`post_mbp_configurator_auth/README.md`).
+2. **The guest sees no records.** The Apex that touches records (`RLM_MbpCartStore`, `RLM_MbpCheckoutService`) is `without
+   sharing` and narrow: token-gated, read-only for carts, nothing returned beyond what was submitted.
+3. **No CAPTCHA.** A hidden form field and a per-email hourly limit blunt the obvious abuse; a public site should add a
+   CAPTCHA before real use.
+4. **Public access is not deployed from here.** The site metadata that opens the site to guests is in
+   `post_mbp_configurator_site/` and was not deployed in this work; it needs the owner's explicit approval.
+5. **Abandoned carts.** Every first paint creates a draft quote. Agent pricing removes its carts at the end of the request;
+   page carts stay until checkout. Purge old `MBP web cart …` quotes on a schedule before real traffic.
+6. **Price formatting.** Currency comes from the running user's default currency; revisit for multi-currency.
+
+## What the org needed (found live, not in the docs)
+
+All Revenue Cloud runtime calls failed with a generic "internal server error" until three configuration problems were fixed in
+the dev org. A rebuilt org should not have them, but an org that was not built by this repo's flows can:
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Every Product Discovery, Configurator and Place-with-rules call: internal server error | Product Discovery setting `prodDiscBrowseContextDefOrgValue` pointed at `RLM_SalesTransactionContext`, but the org's discovery procedures are bound to `BrowseProductsCtxDefinition` | Set the browse context to the one the procedures use |
+| "ConstraintEngineNodeStatus … hasn't been mapped to the active context definition" | The mapping was applied to `RLM_SalesTransactionContext`; the active transaction context is `RevSalesTransactionContext` | `apply_context_constraint_engine_node_status -o developer_name RevSalesTransactionContext` (after `deploy_post_constraints`) |
+| Repo's `RLM_ProductDiscovery*` procedures fail to deploy | They expect a repo-built discovery context (`CurrencyIsoCode`, `CategoryId` variables) | Not used: the org's own procedures work |
+
+Other measured facts: stateless `set-instance` and `save-instance` return `FUNCTIONALITY_NOT_ENABLED [IHeadlessConfiguratorFamily]` in this org,
+so the Configurator cannot persist a session; a Place Sales Transaction PATCH on the saved quote does, and runs the same rules and
+pricing. `GrandTotal` on the quote can read 2,000 straight after a change; the page sums the lines instead.
 
 ## Plan: the AI agent
 
-**Goal:** a customer chats with an agent on the same site, describes needs, and gets a price and a
-configuration that matches the page.
+Unchanged in shape; the action now calls the same API-backed service as the page.
 
 | Step | What | Notes |
 |---|---|---|
-| 1. Done | Action `RLM_AI_MbpConfiguratorAction` | `mode=price` prices exactly what was given and reports repairs; `mode=recommend` finds the cheapest (or highest-performance) configuration meeting `minMemoryGb`, `minStorageTb`, `maxBudget`. Returns `configurationJson` for a link. |
-| 2. Wrap | Autolaunched flow `RLM_AI_Configure_MacBook_Pro` around the invocable | Matches the repo's pattern in `unpackaged/post_agents` (flows back agent actions; Id outputs flagged not used by the planner). |
-| 3. Agent | Agent Script bundle `RLM_MacBook_Advisor` | One subagent: gather needs, call the action, explain trade-offs, never invent a price. Instructions: only quote what the action returns; relay `adjustments` when a request had to change. |
-| 4. Link | Return a page link | `.../mbpconfigurator/?chip=M5%20Max&unified_memory=64GB&...` built from `configurationJson`. The page already opens on any configuration named in the query string. |
-| 5. Channel | Embed the agent on the LWR site | Agentforce service agent through Messaging for web (Embedded Service). Needs a messaging channel and the agent user holding `RLM_MbpConfigurator`. |
-| 6. Close the loop | Quote or order | Place Sales Transaction (`/connect/rev/sales-transaction/actions/place`) from the `configurationselected` event and, for the agent, a second action. Blocked on the context mapping noted above. |
+| 1. Done | Action `RLM_AI_MbpConfiguratorAction` | `mode=price` prices what was given and reports what Revenue Cloud changed; `mode=recommend` picks the smallest memory/storage meeting the minimums (or the top chip for `performance`) and returns nothing when the budget is exceeded. Carts it creates are removed at the end of the request. |
+| 2. Wrap | Autolaunched flow around the invocable | Matches the repo's pattern in `unpackaged/post_agents`. |
+| 3. Agent | Agent Script bundle (for example `RLM_MacBook_Advisor`) | Quote only what the action returns; relay `adjustments`. |
+| 4. Link | Page link from `configurationJson` | The page opens on any configuration in the query string. |
+| 5. Channel | Embed on the LWR site | Messaging for web; the agent user needs `RLM_MbpConfigurator` and `RLM_MbpRcaApiAccess`. |
 
-The agent is a service agent (customers), not an employee agent like the ones in `post_agents`.
-Needs one decision from you: customer-facing on the site, or an internal sales assistant first. The
-action serves both.
+Each request costs a handful of API calls (discovery, create, one PATCH per stated value, a read). `recommend` does not search:
+it states needs and lets the constraint model resolve them.
 
 ## Verification status
 
 | Checked | Result |
 |---|---|
-| Apex tests (`RLM_MbpConfigServiceTest`) | 13 of 13 pass in the dev org |
-| Jest (`rlmMbpConfigurator`) | 10 of 10 pass; ESLint clean |
-| Service against live org data | Base 2000, all 14 premiums read, repair behaves (M5 Max + 64GB resolves to 18-core, 40-core, 2TB) |
-| Checkout Apex (`RLM_MbpCheckoutServiceTest`) | 9 tests, all pass (22 with the config tests) |
-| Jest | 19 of 19 pass (configurator, checkout form, thank-you); ESLint and Prettier clean |
-| Live checkout, rolled back | Real products and prices: order `00000123`, 9 lines summing to 4,950 = the configured price, Draft, account and contact created, thank-you lookup returned the submitted details, email queued. Rolled back, so nothing remains and no email left the org |
-| Site | Created, published, Live; anonymous request redirected to login (before the public-access change) |
-| **Not checked** | The pages have not been opened in a browser; the public-access site change is **not deployed**; no real email was delivered, so the sender, spam placement and the link in the email are untested (the link is built from `Site.getBaseSecureUrl()`, which only works in a site request); no guest request has been made, so guest field access to the two Order fields is unconfirmed; the agent action has not been run by an agent; currency (EUR) vs the USD-authored prices; multi-currency |
+| Revenue Cloud APIs, live, from a REST client | Priced Product Discovery returns the product at 2,000; Place with `Force` builds the 8-component bundle; one attribute PATCH (GPU 40-core) moved Chip, Memory, Storage, CPU and the adapter and priced the premiums (600+600+200+200+400); `createOrdersFromQuote` returned the order synchronously with total 4,000 = base + premiums |
+| Apex (`RLM_MbpConfigServiceTest`, `RLM_MbpCheckoutServiceTest`, `RLM_MbpCartStoreTest`) | 29 of 29 pass in the dev org; every class at least 79% (gate 75%). Responses are canned in `RLM_MbpRcaTestSupport`, shaped from the live answers above |
+| `RLM_MbpCartStore.root()` and `read()` against live data | Returns the real product, price book entry and cart account; reads the live cart quote with the attribute names the service maps on |
+| Jest | 19 of 19; ESLint and Prettier clean |
+| Python (`tests/test_mbp_model.py`) | 28 of 28 (the two tests of the retired rules engine were removed with it) |
+| **Not checked** | **The Apex callout path itself**: the Named Credential and external client app are not set up in the org (the deploy of the client-credentials app was held for explicit approval and needs a manual secret step), so no Apex-to-API call has run end to end. The pages were never opened in a browser; the public-access site change is not deployed; no guest request has been made; no real email was delivered; the agent action has not been run by an agent; multi-currency |
 
 ## Setting it up in another org
 
-1. Load `mbp-pcm` and `mbp-pricing` (flow `prepare_macbook_pro_demo`).
-2. Deploy `unpackaged/post_mbp_configurator` (classes, LWC, permission set).
-3. Create the site: `sf community create -n "MacBook Configurator" -t "Build Your Own (LWR)" -p mbpconfigurator`.
-4. Deploy `unpackaged/post_mbp_configurator_site` (swap the Network's placeholder sender email for the
-   org's own first; do not commit the real one), publish with `sf community publish`, and set the
-   Network `Live`. This opens the site to guests; read decision 3 first.
-5. Assign `RLM_MbpOrderAdmin` to staff who should see the checkout fields on an Order.
+1. Load `mbp-pcm`, `mbp-pricing` and `mbp-constraints` (flow `prepare_macbook_pro_demo`); apply the constraint-status
+   mapping to the active transaction context; make the Product Discovery browse context match the discovery procedures.
+2. Create the Account `MBP Web Carts`.
+3. Deploy `unpackaged/post_mbp_configurator_auth` after reading its README, and do its one manual step (consumer key and secret).
+4. Deploy `unpackaged/post_mbp_configurator` (classes, LWC, permission set).
+5. Create the site, deploy `unpackaged/post_mbp_configurator_site` (swap the Network's placeholder sender email first; do not commit
+   the real one), publish, set the Network `Live`. This opens the site to guests; read decision 4.
 6. Set a verified organization-wide email address if the confirmation should come from a named sender.
 
 Steps 2 to 5 are not wired into a CCI flow yet.
-
-## Regenerating
-
-`python scripts/mbp/build_configurator_rules.py` after the capture changes; `--check` is the drift test.

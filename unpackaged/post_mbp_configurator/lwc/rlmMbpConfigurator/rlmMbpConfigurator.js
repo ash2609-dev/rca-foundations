@@ -4,15 +4,17 @@ import getModel from '@salesforce/apex/RLM_MbpConfiguratorController.getModel';
 import evaluate from '@salesforce/apex/RLM_MbpConfiguratorController.evaluate';
 import choose from '@salesforce/apex/RLM_MbpConfiguratorController.choose';
 import getPresets from '@salesforce/apex/RLM_MbpConfiguratorController.getPresets';
+import prepareCustomer from '@salesforce/apex/RLM_MbpCheckoutController.prepareCustomer';
 import placeOrder from '@salesforce/apex/RLM_MbpCheckoutController.placeOrder';
 
-// The page never decides a rule or a price. Every click asks RLM_MbpConfigService (the same service the AI
-// agent action calls), so what is shown here is what the agent would quote.
+// The page never decides a rule or a price. Every click asks RLM_MbpConfigService, which asks Revenue Cloud (Product Discovery for
+// what to show, Place Sales Transaction with the constraint model and pricing procedure for what works and what it costs). The AI
+// agent action calls the same service, so what is shown here is what the agent would quote.
 
 const STEP_HINTS = {
-    Display: 'Size, glass and colour of the PROLED XDR display.',
+    'Display and Design': 'Size, glass and colour of the PROLED XDR display.',
     Performance: 'The silicon that does the work.',
-    'Memory and storage': 'Unified memory and the drive. Some sizes only come with some chips.'
+    'Memory and Storage': 'Unified memory and the drive. Some sizes only come with some chips.'
 };
 
 export default class RlmMbpConfigurator extends NavigationMixin(LightningElement) {
@@ -128,9 +130,10 @@ export default class RlmMbpConfigurator extends NavigationMixin(LightningElement
 
     optionView(attr, o) {
         const selected = this.selection[attr.key] === o.value;
-        let price = 'Included';
-        if (o.premium > 0) {
-            price = '+' + this.money(o.premium);
+        // Revenue Cloud prices the configuration as a whole, so a price is shown only for the option that is selected.
+        let price = '';
+        if (selected) {
+            price = o.premium > 0 ? '+' + this.money(o.premium) : 'Included';
         }
         const classes = ['option'];
         if (selected) {
@@ -173,7 +176,7 @@ export default class RlmMbpConfigurator extends NavigationMixin(LightningElement
     get presetOptions() {
         return this.presets.map((p, i) => ({
             value: String(i),
-            label: [p.screen_size, p.chip, p.cpu_cores + ' CPU', p.gpu_cores + ' GPU', p.unified_memory, p.storage, p.finish].join(' · ')
+            label: Object.values(p).join(' · ')
         }));
     }
 
@@ -232,7 +235,7 @@ export default class RlmMbpConfigurator extends NavigationMixin(LightningElement
         if (this.busy || this.selection[key] === value) {
             return;
         }
-        await this.run(() => choose({ selection: this.selection, key, value }));
+        await this.run(() => choose({ cartId: this.model.cartId, cartToken: this.model.cartToken, key, value }));
     }
 
     async handlePreset(event) {
@@ -296,7 +299,9 @@ export default class RlmMbpConfigurator extends NavigationMixin(LightningElement
         this.placing = true;
         this.formError = undefined;
         try {
-            const result = await placeOrder({ selection: this.selection, contact: this.contact });
+            const cart = { cartId: this.model.cartId, cartToken: this.model.cartToken };
+            await prepareCustomer({ ...cart, contact: this.contact });
+            const result = await placeOrder(cart);
             this.dispatchEvent(new CustomEvent('orderplaced', { detail: { orderNumber: result.orderNumber, token: result.token } }));
             this.finish(result);
         } catch (e) {

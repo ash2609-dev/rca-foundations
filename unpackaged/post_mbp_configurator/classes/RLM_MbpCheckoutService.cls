@@ -1,23 +1,24 @@
 /**
- * Turns a chosen MacBook Pro configuration plus contact details into an Account, a Contact and a Draft
- * Order, and answers the thank-you page.
+ * Turns the Revenue Cloud cart quote plus contact details into an Account, a Contact and an Order, and answers the thank-you page.
  *
- * Runs WITHOUT sharing, on purpose: the site is open to guests, who have no object access, so the records
- * must be written in system mode. That makes this the security-sensitive class, so it is narrow:
- *   - it writes only Account, Contact, Order and OrderItem, and only the fields set below;
- *   - it never trusts the client's price: it re-evaluates the selection through RLM_MbpConfigService and
- *     prices the order from that result, then checks the saved order total equals it;
- *   - an existing Contact (matched by email) is reused and never updated from guest input, so a visitor
- *     cannot overwrite a customer's record;
- *   - the thank-you page shows what was SUBMITTED (kept on the order), not a stored contact record, so
- *     knowing someone's email address does not reveal their stored details;
- *   - the order is found only by a random 128-bit token, never by order number;
+ * Two steps, because Apex cannot call an API after writing records in the same request:
+ *   1. prepareCustomer: validates the contact, finds or creates the Account and Contact, and attaches them to the cart quote.
+ *      Records only, no callouts.
+ *   2. placeOrder: asks Revenue Cloud to create the order from the cart quote (the standard createOrdersFromQuote action, the
+ *      same action as the Create Order button on a quote), checks the order total against the priced cart, and sends the email.
+ * The order is therefore what Revenue Cloud made of the configured quote: the bundle with its components, priced by the pricing
+ * procedure. This class never prices anything and never writes an order line.
+ *
+ * Runs WITHOUT sharing, on purpose: the site is open to guests, who have no object access, so the records must be written in system
+ * mode. That makes this the security-sensitive class, so it is narrow:
+ *   - it only touches a quote whose Id AND secret token the caller holds (RLM_MbpCartStore.verify);
+ *   - an existing Contact (matched by email) is reused and never updated from guest input, so a visitor cannot overwrite a
+ *     customer's record;
+ *   - the thank-you page shows what was SUBMITTED (kept on the quote), not a stored contact record, so knowing someone's email
+ *     address does not reveal their stored details;
+ *   - the order is found only by the random 128-bit token, never by order number;
  *   - a hidden form field and a per-email hourly limit blunt the obvious abuse.
  * There is no CAPTCHA. A site open to the internet should add one before real use.
- *
- * The Order is a Draft with flat lines (the bundle, one line per price premium, the power adapter). It is
- * not a configured bundle placed through the Place Sales Transaction API; that path is blocked in this org
- * (see docs/features/macbook-pro-configurator-and-agent.md).
  */
 public without sharing class RLM_MbpCheckoutService {
     public class CheckoutException extends Exception {
@@ -38,90 +39,109 @@ public without sharing class RLM_MbpCheckoutService {
     }
 
     private static final Pattern EMAIL_RE = Pattern.compile('^[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}$');
-    private static final Pattern TOKEN_RE = Pattern.compile('^[0-9a-f]{32}$');
     private static final Integer MAX_ORDERS_PER_EMAIL_PER_HOUR = 5;
 
-    /** Test seam: the standard price book is not visible to a test, so a test supplies the entries by SKU. */
-    @TestVisible
-    private static Map<String, PricebookEntry> entryOverride;
+    // ---- step 1: the customer ----------------------------------------------------------------------
 
-    // ---- place an order ----------------------------------------------------------------------------
-
-    public static Confirmation placeOrder(Map<String, String> selection, Map<String, String> contactInput) {
+    public static void prepareCustomer(String cartId, String token, Map<String, String> contactInput) {
         Map<String, String> c = cleanContact(contactInput);
-
-        RLM_MbpConfigService.Result priced = RLM_MbpConfigService.evaluate(selection);
-        if (!priced.valid) {
-            throw new CheckoutException('That configuration is not available. Please review your choices and try again.');
-        }
-        throttle(c.get('email'));
-
-        Map<String, PricebookEntry> entries = entriesFor(priced);
-        String token = EncodingUtil.convertToHex(Crypto.generateAesKey(128));
-        Confirmation conf = describe(priced, c, token);
-
+        Quote cart = verified(cartId, token);
+        throttle(c.get('email'), cart.Id);
         Savepoint sp = Database.setSavepoint();
-        Id orderId;
         try {
             Contact con = contactFor(c);
-            Order ord = new Order(
-                AccountId = con.AccountId,
-                CustomerAuthorizedById = con.Id,
-                BillToContactId = con.Id,
-                Name = 'MacBook Pro PROLED XDR - web order',
-                EffectiveDate = Date.today(),
-                Status = 'Draft',
-                Pricebook2Id = firstEntry(entries).Pricebook2Id,
-                Description = priced.summary,
-                Confirmation_Token__c = token,
-                Checkout_Details__c = JSON.serialize(conf)
+            update new Quote(
+                Id = cart.Id,
+                QuoteAccountId = con.AccountId,
+                ContactId = con.Id,
+                Email = c.get('email'),
+                Phone = c.get('phone'),
+                Description = JSON.serialize(c)
             );
-            if (currencyIsMulti()) {
-                ord.put('CurrencyIsoCode', priced.currencyCode);
-            }
-            insert ord;
-            orderId = ord.Id;
-            insert items(ord.Id, priced, entries);
-
-            Order saved = [SELECT OrderNumber, TotalAmount FROM Order WHERE Id = :ord.Id];
-            if (saved.TotalAmount != priced.total) {
-                throw new CheckoutException('The order total did not match the configured price. Nothing was ordered.');
-            }
-            conf.orderNumber = saved.OrderNumber;
         } catch (Exception e) {
             Database.rollback(sp);
+            System.debug(LoggingLevel.ERROR, 'MacBook Pro checkout (customer) failed: ' + e.getMessage() + ' ' + e.getStackTraceString());
             if (e instanceof CheckoutException) {
                 throw e;
             }
-            System.debug(LoggingLevel.ERROR, 'MacBook Pro checkout failed: ' + e.getMessage() + ' ' + e.getStackTraceString());
+            throw new CheckoutException('We could not save your details. Please try again in a moment.');
+        }
+    }
+
+    // ---- step 2: the order -------------------------------------------------------------------------
+
+    public static Confirmation placeOrder(String cartId, String token) {
+        Quote cart = verified(cartId, token);
+        if (String.isBlank(cart.Email)) {
+            throw new CheckoutException('Please enter your contact details first.');
+        }
+        if (cart.Description.contains('"confirmation"')) {
+            // A second click, or a retry after a slow answer: show the order that already exists.
+            return getConfirmation(token);
+        }
+        Map<String, String> contact = (Map<String, String>) JSON.deserialize(cart.Description, Map<String, String>.class);
+        RLM_MbpConfigService.Result priced = RLM_MbpConfigService.describeCart(cart.Id, token);
+
+        Id orderId = createOrder(cart.Id);
+        Order saved = [SELECT OrderNumber, TotalAmount, Status FROM Order WHERE Id = :orderId];
+        if (saved.TotalAmount != priced.total) {
+            delete saved;
+            System.debug(LoggingLevel.ERROR, 'MBP order total ' + saved.TotalAmount + ' differs from the priced cart ' + priced.total);
+            throw new CheckoutException('The order total did not match the configured price. Nothing was ordered.');
+        }
+        Confirmation conf = describe(priced, contact, token);
+        conf.orderNumber = saved.OrderNumber;
+        conf.status = saved.Status;
+        // Outside any rollback: a mail problem must not undo an order that was saved.
+        conf.emailSent = RLM_MbpOrderEmail.send(conf, baseUrl());
+        update new Quote(Id = cart.Id, Description = JSON.serialize(new Map<String, Object>{ 'contact' => contact, 'confirmation' => conf }));
+        return conf;
+    }
+
+    /** Ask Revenue Cloud for the order: the standard createOrdersFromQuote action, which answers with the new order's Id. */
+    private static Id createOrder(Id quoteId) {
+        Map<String, Object> resp = RLM_MbpRcaClient.post(
+            '/actions/standard/createOrdersFromQuote',
+            new Map<String, Object>{ 'inputs' => new List<Object>{ new Map<String, Object>{ 'quoteId' => quoteId } } }
+        );
+        List<Object> results = (List<Object>) resp.get('results');
+        Map<String, Object> first = results == null || results.isEmpty() ? new Map<String, Object>() : (Map<String, Object>) results[0];
+        Map<String, Object> out = (Map<String, Object>) first.get('outputValues');
+        List<Object> ids = out == null ? null : (List<Object>) out.get('orderIds');
+        if (first.get('isSuccess') != true || ids == null || ids.isEmpty()) {
+            System.debug(LoggingLevel.ERROR, 'MBP createOrdersFromQuote refused: ' + JSON.serialize(first));
             throw new CheckoutException('We could not place your order. Please try again in a moment.');
         }
-        // Outside the savepoint: a mail problem must not undo an order that was saved.
-        conf.emailSent = RLM_MbpOrderEmail.send(conf, baseUrl());
-        if (conf.emailSent) {
-            // So the thank-you page can say truthfully, on any later visit, that the email went out.
-            update new Order(Id = orderId, Checkout_Details__c = JSON.serialize(conf));
-        }
-        return conf;
+        return (Id) ids[0];
     }
 
     // ---- thank-you page ----------------------------------------------------------------------------
 
     public static Confirmation getConfirmation(String token) {
-        if (String.isBlank(token) || !TOKEN_RE.matcher(token).matches()) {
+        Quote cart = RLM_MbpCartStore.byToken(token);
+        if (cart == null || String.isBlank(cart.Description)) {
             throw new CheckoutException('We could not find that order.');
         }
-        List<Order> found = [SELECT OrderNumber, Status, Checkout_Details__c FROM Order WHERE Confirmation_Token__c = :token LIMIT 1];
-        if (found.isEmpty() || String.isBlank(found[0].Checkout_Details__c)) {
+        List<Order> orders = [SELECT OrderNumber, Status FROM Order WHERE QuoteId = :cart.Id ORDER BY CreatedDate LIMIT 1];
+        Map<String, Object> saved = (Map<String, Object>) JSON.deserializeUntyped(cart.Description);
+        if (orders.isEmpty() || !saved.containsKey('confirmation')) {
             throw new CheckoutException('We could not find that order.');
         }
-        Confirmation conf = (Confirmation) JSON.deserialize(found[0].Checkout_Details__c, Confirmation.class);
-        conf.orderNumber = found[0].OrderNumber;
-        conf.status = found[0].Status;
+        Confirmation conf = (Confirmation) JSON.deserialize(JSON.serialize(saved.get('confirmation')), Confirmation.class);
+        conf.orderNumber = orders[0].OrderNumber;
+        conf.status = orders[0].Status;
         return conf;
     }
 
     // ---- pieces ------------------------------------------------------------------------------------
+
+    private static Quote verified(String cartId, String token) {
+        try {
+            return RLM_MbpCartStore.verify(cartId, token);
+        } catch (RLM_MbpConfigService.ConfigException e) {
+            throw new CheckoutException(e.getMessage());
+        }
+    }
 
     private static Map<String, String> cleanContact(Map<String, String> input) {
         Map<String, String> src = input == null ? new Map<String, String>() : input;
@@ -149,12 +169,10 @@ public without sharing class RLM_MbpCheckoutService {
         return t.length() > max ? t.substring(0, max) : t;
     }
 
-    private static void throttle(String email) {
-        Integer recent = [
-            SELECT COUNT()
-            FROM Order
-            WHERE CustomerAuthorizedBy.Email = :email AND CreatedDate > :Datetime.now().addHours(-1) AND Confirmation_Token__c != NULL
-        ];
+    private static void throttle(String email, Id cartId) {
+        String pattern = RLM_MbpCartStore.CART_PREFIX + '%';
+        Datetime since = Datetime.now().addHours(-1);
+        Integer recent = [SELECT COUNT() FROM Quote WHERE Email = :email AND Id != :cartId AND CreatedDate > :since AND Name LIKE :pattern];
         if (recent >= MAX_ORDERS_PER_EMAIL_PER_HOUR) {
             throw new CheckoutException('There have been several orders from this email address recently. Please try again later.');
         }
@@ -196,91 +214,9 @@ public without sharing class RLM_MbpCheckoutService {
         }
     }
 
-    private static Boolean currencyIsMulti() {
-        return Schema.getGlobalDescribe().get('Order').getDescribe().fields.getMap().containsKey('currencyisocode');
-    }
-
-    private static Set<String> skusFor(RLM_MbpConfigService.Result priced) {
-        Set<String> skus = new Set<String>{ RLM_MbpConfigService.rootSku() };
-        for (RLM_MbpConfigService.Line ln : priced.lines) {
-            if (ln.sku != null && ln.amount > 0) {
-                skus.add(ln.sku);
-            }
-        }
-        if (priced.adapterSku != null) {
-            skus.add(priced.adapterSku);
-        }
-        return skus;
-    }
-
-    private static Map<String, PricebookEntry> entriesFor(RLM_MbpConfigService.Result priced) {
-        Set<String> skus = skusFor(priced);
-        Map<String, PricebookEntry> out = new Map<String, PricebookEntry>();
-        if (entryOverride != null) {
-            for (String sku : skus) {
-                if (entryOverride.containsKey(sku)) {
-                    out.put(sku, entryOverride.get(sku));
-                }
-            }
-        } else {
-            Map<String, Object> binds = new Map<String, Object>{ 'skus' => skus };
-            String cur = '';
-            if (currencyIsMulti()) {
-                binds.put('cur', priced.currencyCode);
-                cur = ' AND CurrencyIsoCode = :cur';
-            }
-            for (SObject o : Database.queryWithBinds(
-                'SELECT Id, Pricebook2Id, Product2Id, Product2.StockKeepingUnit FROM PricebookEntry' +
-                ' WHERE Product2.StockKeepingUnit IN :skus AND Pricebook2.IsStandard = true AND IsActive = true' + cur,
-                binds, AccessLevel.SYSTEM_MODE)) {
-                PricebookEntry e = (PricebookEntry) o;
-                out.put(e.Product2.StockKeepingUnit, e);
-            }
-        }
-        for (String sku : skus) {
-            if (!out.containsKey(sku)) {
-                throw new CheckoutException('A product on this order is not available right now. Nothing was ordered.');
-            }
-        }
-        return out;
-    }
-
-    private static PricebookEntry firstEntry(Map<String, PricebookEntry> entries) {
-        return entries.values()[0];
-    }
-
-    private static List<OrderItem> items(Id orderId, RLM_MbpConfigService.Result priced, Map<String, PricebookEntry> entries) {
-        List<OrderItem> out = new List<OrderItem>();
-        // ListPrice is left to default to the price book entry's price: the platform requires them to match.
-        // UnitPrice carries the configured price (base, or a component's premium).
-        PricebookEntry root = entries.get(RLM_MbpConfigService.rootSku());
-        out.add(new OrderItem(
-            OrderId = orderId, PricebookEntryId = root.Id, Product2Id = root.Product2Id, Quantity = 1,
-            UnitPrice = priced.basePrice, Description = priced.summary
-        ));
-        for (RLM_MbpConfigService.Line ln : priced.lines) {
-            if (ln.sku != null && ln.amount > 0) {
-                PricebookEntry e = entries.get(ln.sku);
-                out.add(new OrderItem(
-                    OrderId = orderId, PricebookEntryId = e.Id, Product2Id = e.Product2Id, Quantity = 1,
-                    UnitPrice = ln.amount, Description = ln.label + ': ' + ln.value
-                ));
-            }
-        }
-        if (priced.adapterSku != null) {
-            PricebookEntry e = entries.get(priced.adapterSku);
-            out.add(new OrderItem(
-                OrderId = orderId, PricebookEntryId = e.Id, Product2Id = e.Product2Id, Quantity = 1,
-                UnitPrice = 0, Description = 'In the box: ' + priced.adapter
-            ));
-        }
-        return out;
-    }
-
     private static Confirmation describe(RLM_MbpConfigService.Result priced, Map<String, String> c, String token) {
         Confirmation conf = new Confirmation();
         conf.token = token;
-        conf.status = 'Draft';
         conf.summary = priced.summary;
         conf.currencyCode = priced.currencyCode;
         conf.total = priced.total;

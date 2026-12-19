@@ -500,27 +500,6 @@ def test_generated_files_are_up_to_date():
     assert not stale, f"run python scripts/mbp/build_mbp_model.py: {stale}"
 
 
-def test_configurator_rules_accept_exactly_what_the_constraint_model_accepts():
-    """The page and the agent enforce RLM_MbpConfigRules; the org enforces the CML model. They must agree on all 640 combinations."""
-    from scripts.mbp import build_configurator_rules
-    rules = build_configurator_rules.rules()
-    assert rules["constrained"] == ATTR_KEYS[:6]
-    configs = {tuple(c) for c in rules["configs"]}
-    assert len(configs) == 48
-    attrs = CAPTURE["attributes"]
-    for combo in itertools.product(*[attrs[k] for k in ATTR_KEYS[:6]]):
-        cml_ok = not PLAN.quote(MODEL, sel_from(dict(zip(ATTR_KEYS[:6], combo))))["errors"]
-        assert cml_ok == (combo in configs), combo
-    defaults = {a["key"]: a["default"] for a in rules["attributes"]}
-    assert defaults == CAPTURE["defaults"]
-
-
-def test_configurator_rules_class_is_up_to_date():
-    from scripts.mbp import build_configurator_rules
-    out = build_configurator_rules.OUT
-    assert out.exists() and out.read_text() == build_configurator_rules.render(), "run python scripts/mbp/build_configurator_rules.py"
-
-
 if __name__ == "__main__":
     failures = 0
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and callable(f)]

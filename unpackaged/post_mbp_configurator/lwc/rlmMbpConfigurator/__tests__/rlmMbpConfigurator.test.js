@@ -4,6 +4,7 @@ import getModel from '@salesforce/apex/RLM_MbpConfiguratorController.getModel';
 import evaluate from '@salesforce/apex/RLM_MbpConfiguratorController.evaluate';
 import choose from '@salesforce/apex/RLM_MbpConfiguratorController.choose';
 import getPresets from '@salesforce/apex/RLM_MbpConfiguratorController.getPresets';
+import prepareCustomer from '@salesforce/apex/RLM_MbpCheckoutController.prepareCustomer';
 import placeOrder from '@salesforce/apex/RLM_MbpCheckoutController.placeOrder';
 import { NavigationMixin } from 'lightning/navigation';
 
@@ -11,6 +12,7 @@ jest.mock('@salesforce/apex/RLM_MbpConfiguratorController.getModel', () => ({ de
 jest.mock('@salesforce/apex/RLM_MbpConfiguratorController.evaluate', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/RLM_MbpConfiguratorController.choose', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/RLM_MbpConfiguratorController.getPresets', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/RLM_MbpCheckoutController.prepareCustomer', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/RLM_MbpCheckoutController.placeOrder', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/RLM_MbpCheckoutController.getConfirmation', () => ({ default: jest.fn() }), { virtual: true });
 
@@ -20,6 +22,8 @@ const attr = (key, label, step, options) => ({ key, label, step, options });
 function model(selection, extra = {}) {
     return {
         valid: true,
+        cartId: '0Q0000000000001AAA',
+        cartToken: 'a'.repeat(32),
         selection,
         changes: [],
         currencyCode: 'USD',
@@ -89,7 +93,9 @@ describe('c-rlm-mbp-configurator', () => {
     it('shows premiums and flags options that change other choices', async () => {
         const el = await mount();
         const max = option(el, 'chip', 'M5 Max');
-        expect(max.querySelector('.option-price').textContent).toContain('600');
+        // Revenue Cloud prices the configuration as a whole: only the selected option shows a price.
+        expect(max.querySelector('.option-price').textContent).toBe('');
+        expect(option(el, 'chip', 'M5 Pro').querySelector('.option-price').textContent).toBe('Included');
         expect(max.classList.contains('other-changes')).toBe(true);
         expect(max.querySelector('.option-note').textContent).toBe('Also changes other options');
         expect(option(el, 'chip', 'M5 Pro').querySelector('.option-note')).toBeNull();
@@ -105,7 +111,12 @@ describe('c-rlm-mbp-configurator', () => {
         const el = await mount();
         option(el, 'screen_size', '16-inch').click();
         await flush();
-        expect(choose).toHaveBeenCalledWith({ selection: BASE, key: 'screen_size', value: '16-inch' });
+        expect(choose).toHaveBeenCalledWith({
+            cartId: '0Q0000000000001AAA',
+            cartToken: 'a'.repeat(32),
+            key: 'screen_size',
+            value: '16-inch'
+        });
         expect(option(el, 'screen_size', '16-inch').getAttribute('aria-checked')).toBe('true');
         expect(q(el, '.notice').textContent).toContain('CPU Cores changed');
         expect(q(el, '.total-amount').textContent).toContain('2,400');
@@ -199,10 +210,12 @@ describe('c-rlm-mbp-configurator', () => {
         q(el, 'form.checkout').dispatchEvent(new CustomEvent('submit'));
         await submit();
         await flush();
-        expect(placeOrder).toHaveBeenCalledWith({
-            selection: BASE,
+        const cart = { cartId: '0Q0000000000001AAA', cartToken: 'a'.repeat(32) };
+        expect(prepareCustomer).toHaveBeenCalledWith({
+            ...cart,
             contact: { firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com', company: 'Engines' }
         });
+        expect(placeOrder).toHaveBeenCalledWith(cart);
         expect(placed.mock.calls[0][0].detail).toEqual({ orderNumber: '00000200', token: RESULT.token });
         const thanks = q(el, 'c-rlm-mbp-thank-you');
         expect(thanks).not.toBeNull();

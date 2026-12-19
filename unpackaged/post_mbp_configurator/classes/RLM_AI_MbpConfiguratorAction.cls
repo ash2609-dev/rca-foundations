@@ -60,8 +60,13 @@ public with sharing class RLM_AI_MbpConfiguratorAction {
     @InvocableMethod(label='Configure MacBook Pro PROLED XDR' description='Price or recommend a MacBook Pro with PROLED XDR display. Applies the same rules and prices as the website configurator.' category='Revenue Cloud')
     public static List<Response> configure(List<Request> requests) {
         List<Response> out = new List<Response>();
-        for (Request r : requests) {
-            out.add(one(r));
+        try {
+            for (Request r : requests) {
+                out.add(one(r));
+            }
+        } finally {
+            // Priced carts are throw-away: removed once every request has had its API calls.
+            RLM_MbpConfigService.cleanUp();
         }
         return out;
     }
@@ -93,7 +98,7 @@ public with sharing class RLM_AI_MbpConfiguratorAction {
                     return resp;
                 }
             } else {
-                res = RLM_MbpConfigService.evaluate(given);
+                res = RLM_MbpConfigService.evaluate(given, false);
             }
             resp.found = true;
             resp.validAsRequested = res.valid;
