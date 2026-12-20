@@ -1,0 +1,12 @@
+{
+  "type": "sfdc_cms__route",
+  "title": "Thank You",
+  "contentBody": {
+    "activeViewId": "thankYou",
+    "configurationTags": [],
+    "pageAccess": "Public",
+    "routeType": "custom-thank-you",
+    "urlPrefix": "thank-you"
+  },
+  "urlName": "thank-you"
+}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Presets__c</fullName>
+    <description>JSON list of ready-made starting points, each an object of attribute key to option value.</description>
+    <externalId>false</externalId>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <label>Presets</label>
+    <length>32768</length>
+    <visibleLines>6</visibleLines>
+    <required>false</required>
+    <type>LongTextArea</type>
+    <unique>false</unique>
+</CustomField>

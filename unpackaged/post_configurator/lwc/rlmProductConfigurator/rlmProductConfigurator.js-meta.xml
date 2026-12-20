@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>68.0</apiVersion>
+    <description>Configure any Revenue Cloud product: the options come from Product Discovery, and the rules and prices from the constraint model and pricing procedure, through RLM_CfgService. Set the Product Code; wording comes from the product's Configurator Profile.</description>
+    <isExposed>true</isExposed>
+    <masterLabel>Product Configurator</masterLabel>
+    <targets>
+        <target>lightning__AppPage</target>
+        <target>lightning__HomePage</target>
+        <target>lightningCommunity__Page</target>
+        <target>lightningCommunity__Default</target>
+    </targets>
+    <targetConfigs>
+        <targetConfig targets="lightningCommunity__Default">
+            <property name="productCode" type="String" default="" label="Product Code" description="ProductCode of the root product to configure." required="true" />
+            <property name="heading" type="String" default="" label="Heading" description="Leave blank to use the heading from the product's Configurator Profile." />
+            <property name="thankYouPage" type="String" default="Thank_You__c" label="Thank-you page API name" description="The site page that shows the order confirmation. Leave blank to show it in place." />
+        </targetConfig>
+        <targetConfig targets="lightning__AppPage,lightning__HomePage">
+            <property name="productCode" type="String" default="" label="Product Code" description="ProductCode of the root product to configure." required="true" />
+            <property name="heading" type="String" default="" label="Heading" description="Leave blank to use the heading from the product's Configurator Profile." />
+            <property name="thankYouPage" type="String" default="" label="Thank-you page API name" description="Leave blank on a Lightning page: the confirmation is shown in place." />
+        </targetConfig>
+    </targetConfigs>
+</LightningComponentBundle>

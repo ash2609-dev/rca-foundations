@@ -1,0 +1,12 @@
+$$Product2.StockKeepingUnit$ProductSellingModel.Name$ProductSellingModel.SellingModelType,IsDefault,Product2.StockKeepingUnit,ProductSellingModel.$$Name$SellingModelType,ProrationPolicy.Name
+MBP-PROLED-XDR;One Time;OneTime,true,MBP-PROLED-XDR,One Time;OneTime,
+MBP-PRC-SCREEN;One Time;OneTime,true,MBP-PRC-SCREEN,One Time;OneTime,
+MBP-PRC-CHIP;One Time;OneTime,true,MBP-PRC-CHIP,One Time;OneTime,
+MBP-PRC-CPU;One Time;OneTime,true,MBP-PRC-CPU,One Time;OneTime,
+MBP-PRC-GPU;One Time;OneTime,true,MBP-PRC-GPU,One Time;OneTime,
+MBP-PRC-MEMORY;One Time;OneTime,true,MBP-PRC-MEMORY,One Time;OneTime,
+MBP-PRC-STORAGE;One Time;OneTime,true,MBP-PRC-STORAGE,One Time;OneTime,
+MBP-PRC-GLASS;One Time;OneTime,true,MBP-PRC-GLASS,One Time;OneTime,
+MBP-PWR-70W;One Time;OneTime,true,MBP-PWR-70W,One Time;OneTime,
+MBP-PWR-96W;One Time;OneTime,true,MBP-PWR-96W,One Time;OneTime,
+MBP-PWR-140W;One Time;OneTime,true,MBP-PWR-140W,One Time;OneTime,

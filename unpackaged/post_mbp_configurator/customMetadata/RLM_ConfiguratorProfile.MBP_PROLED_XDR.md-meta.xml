@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>MacBook Pro PROLED XDR</label>
+    <protected>false</protected>
+    <values>
+        <field>ProductCode__c</field>
+        <value xsi:type="xsd:string">MBP-PROLED-XDR</value>
+    </values>
+    <values>
+        <field>ProductLabel__c</field>
+        <value xsi:type="xsd:string">MacBook Pro</value>
+    </values>
+    <values>
+        <field>Eyebrow__c</field>
+        <value xsi:type="xsd:string">MacBook Pro · PROLED XDR display</value>
+    </values>
+    <values>
+        <field>Heading__c</field>
+        <value xsi:type="xsd:string">Build your MacBook Pro</value>
+    </values>
+    <values>
+        <field>SummaryPrefix__c</field>
+        <value xsi:type="xsd:string">MacBook Pro with PROLED XDR display</value>
+    </values>
+    <values>
+        <field>ExtrasLabel__c</field>
+        <value xsi:type="xsd:string">In the box</value>
+    </values>
+    <values>
+        <field>EmailSenderName__c</field>
+        <value xsi:type="xsd:string">MacBook Configurator</value>
+    </values>
+    <values>
+        <field>CartAccountName__c</field>
+        <value xsi:type="xsd:string">MBP Web Carts</value>
+    </values>
+    <values>
+        <field>AttributeKeyPrefix__c</field>
+        <value xsi:type="xsd:string">mbp_</value>
+    </values>
+    <values>
+        <field>PerformanceAttributeKey__c</field>
+        <value xsi:type="xsd:string">chip</value>
+    </values>
+    <values>
+        <field>StepHints__c</field>
+        <value xsi:type="xsd:string">{"Display and Design": "Size, glass and colour of the PROLED XDR display.", "Performance": "The silicon that does the work.", "Memory and Storage": "Unified memory and the drive. Some sizes only come with some chips."}</value>
+    </values>
+    <values>
+        <field>Presets__c</field>
+        <value xsi:type="xsd:string">[{"screen_size": "14-inch", "chip": "M5 Pro", "unified_memory": "24GB", "storage": "1TB"}, {"screen_size": "16-inch", "chip": "M5 Pro", "unified_memory": "48GB", "storage": "1TB"}, {"screen_size": "14-inch", "chip": "M5 Max", "unified_memory": "36GB", "storage": "2TB"}, {"screen_size": "16-inch", "chip": "M5 Max", "gpu_cores": "40-core", "unified_memory": "48GB", "storage": "2TB"}]</value>
+    </values>
+</CustomMetadata>

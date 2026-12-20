@@ -1218,6 +1218,7 @@ STDLIB_SUITES = [
     "tests/test_check_skill_staleness.py",
     "tests/test_audit_data_plans.py",
     "tests/test_check_sfdmu_layering.py",
+    "tests/test_mbp_model.py",
     "tests/test_sfdmu_product_view.py",
     "tests/test_check_classification_attrs.py",
     "tests/test_claude_hooks.py",

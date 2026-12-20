@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomApplication xmlns="http://soap.sforce.com/2006/04/metadata">
+    <brand>
+        <headerColor>#17181A</headerColor>
+        <shouldOverrideOrgTheme>false</shouldOverrideOrgTheme>
+    </brand>
+    <description>Create and update products, attributes, bundles and prices from CSV files. A standalone app so it does not touch the RLM Revenue Cloud app.</description>
+    <formFactors>Large</formFactors>
+    <isNavAutoTempTabsDisabled>false</isNavAutoTempTabsDisabled>
+    <isNavPersonalizationDisabled>false</isNavPersonalizationDisabled>
+    <label>Product CSV Loader</label>
+    <navType>Standard</navType>
+    <tabs>RLM_Product_CSV_Loader</tabs>
+    <uiType>Lightning</uiType>
+</CustomApplication>

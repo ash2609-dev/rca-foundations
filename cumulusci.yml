@@ -1624,6 +1624,13 @@ tasks:
     options:
       path: unpackaged/post_utils
 
+  deploy_post_mbp_loader:
+    group: Revenue Lifecycle Management
+    description: Deploy the Product CSV Loader (Apex, LWC, app page, tab, Product CSV Loader app and the RLM_ProductCsvLoader permission set). Opt-in; assign the permission set to users who load catalog and pricing CSVs.
+    class_path: cumulusci.tasks.salesforce.Deploy
+    options:
+      path: unpackaged/post_mbp_loader
+
   deploy_post_asset_lifecycle_actions:
     group: Revenue Lifecycle Management
     description: >
@@ -2213,6 +2220,20 @@ tasks:
     class_path: tasks.rlm_sfdmu.LoadSFDMUData
     options:
       pathtoexportjson: *quantumbit_pricing_dataset
+
+  insert_mbp_pcm_data:
+    group: Revenue Lifecycle Management
+    description: Insert MacBook Pro PROLED XDR catalog, classifications, attributes and configurable bundle (opt-in demo, see docs/features/macbook-pro-proled-xdr-model.md)
+    class_path: tasks.rlm_sfdmu.LoadSFDMUData
+    options:
+      pathtoexportjson: "datasets/sfdmu/mbp/en-US/mbp-pcm"
+
+  insert_mbp_pricing_data:
+    group: Revenue Lifecycle Management
+    description: Insert MacBook Pro PROLED XDR illustrative base prices and attribute-based adjustments (NOT Apple prices). Refresh decision tables after loading.
+    class_path: tasks.rlm_sfdmu.LoadSFDMUData
+    options:
+      pathtoexportjson: "datasets/sfdmu/mbp/en-US/mbp-pricing"
 
   insert_qb_price_revision_data:
     group: Revenue Lifecycle Management
@@ -4116,6 +4137,31 @@ flows:
         # Index_Rate_Decision_Table later in prepare_rlm_org (todo 314).
         task: insert_qb_price_revision_data
         when: project_config.project__custom__qb
+
+  prepare_macbook_pro_demo:
+    group: Revenue Lifecycle Management
+    description: Opt-in MacBook Pro PROLED XDR demo. Not part of prepare_rlm_org. Needs a built org (standard price book, attribute schedule, constraints settings). Run refresh_all_decision_tables and rebuild_search_index afterwards.
+    steps:
+      1:
+        task: insert_mbp_pcm_data
+      2:
+        task: insert_mbp_pricing_data
+      3:
+        task: validate_cml
+        options:
+          data_dirs: "datasets/constraints/mbp/MacBookPro"
+      4:
+        task: import_cml
+        options:
+          data_dir: "datasets/constraints/mbp/MacBookPro"
+          dataset_dirs: "datasets/sfdmu/mbp/en-US/mbp-pcm"
+      5:
+        task: manage_expression_sets
+        options:
+          operation: activate_versions
+          version_full_names: "MacBookPro_V1"
+      6:
+        task: deploy_post_mbp_loader
 
   prepare_scratch:
     group: Revenue Lifecycle Management

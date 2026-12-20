@@ -1,0 +1,12 @@
+$$Product2.StockKeepingUnit$ProductSellingModel.Name$CurrencyIsoCode,CurrencyIsoCode,IsActive,IsDerived,Pricebook2.$$Name$IsStandard,Product2.StockKeepingUnit,ProductSellingModel.$$Name$SellingModelType,UnitPrice
+MBP-PROLED-XDR;One Time;USD,USD,true,false,Standard Price Book;true,MBP-PROLED-XDR,One Time;OneTime,2000
+MBP-PRC-SCREEN;One Time;USD,USD,true,false,Standard Price Book;true,MBP-PRC-SCREEN,One Time;OneTime,0
+MBP-PRC-CHIP;One Time;USD,USD,true,false,Standard Price Book;true,MBP-PRC-CHIP,One Time;OneTime,0
+MBP-PRC-CPU;One Time;USD,USD,true,false,Standard Price Book;true,MBP-PRC-CPU,One Time;OneTime,0
+MBP-PRC-GPU;One Time;USD,USD,true,false,Standard Price Book;true,MBP-PRC-GPU,One Time;OneTime,0
+MBP-PRC-MEMORY;One Time;USD,USD,true,false,Standard Price Book;true,MBP-PRC-MEMORY,One Time;OneTime,0
+MBP-PRC-STORAGE;One Time;USD,USD,true,false,Standard Price Book;true,MBP-PRC-STORAGE,One Time;OneTime,0
+MBP-PRC-GLASS;One Time;USD,USD,true,false,Standard Price Book;true,MBP-PRC-GLASS,One Time;OneTime,0
+MBP-PWR-70W;One Time;USD,USD,true,false,Standard Price Book;true,MBP-PWR-70W,One Time;OneTime,0
+MBP-PWR-96W;One Time;USD,USD,true,false,Standard Price Book;true,MBP-PWR-96W,One Time;OneTime,0
+MBP-PWR-140W;One Time;USD,USD,true,false,Standard Price Book;true,MBP-PWR-140W,One Time;OneTime,0

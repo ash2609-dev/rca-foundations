@@ -1,0 +1,144 @@
+<template>
+    <div class="uploader">
+        <header class="uploader-head">
+            <h2 class="uploader-title">{title}</h2>
+            <p class="uploader-sub">{subtitle}</p>
+            <p class="slds-m-top_x-small">{matchText}</p>
+            <ul class="pill-list" aria-label="Columns in the file (key columns are marked with an asterisk)">
+                <template for:each={columnPills} for:item="pill">
+                    <li key={pill.name} class="column-pill">
+                        {pill.name}
+                        <template lwc:if={pill.isKey}><span class="key-mark" title="Key column"> *</span></template>
+                    </li>
+                </template>
+            </ul>
+            <lightning-button
+                class="slds-m-top_x-small"
+                label="Download blank template"
+                icon-name="utility:download"
+                variant="base"
+                onclick={handleDownloadTemplate}
+            ></lightning-button>
+        </header>
+
+        <h3 class="step-heading"><span class="step-num">1</span> Choose the file</h3>
+        <lightning-input data-id="file" type="file" label="CSV file" accept=".csv,text/csv" onchange={handleFileChange}></lightning-input>
+
+        <div aria-live="polite">
+            <template lwc:if={hasFile}>
+                <h3 class="step-heading"><span class="step-num">2</span> Checks on {fileName}</h3>
+                <ul class="check-list">
+                    <template for:each={checks} for:item="c">
+                        <li key={c.id} class={c.itemClass}>
+                            <lightning-icon
+                                icon-name={c.iconName}
+                                variant={c.iconVariant}
+                                size="x-small"
+                                alternative-text={c.iconText}
+                            ></lightning-icon>
+                            <span class="check-label">{c.label}</span>
+                            <template lwc:if={c.detail}><span class="check-detail">{c.detail}</span></template>
+                        </li>
+                    </template>
+                </ul>
+                <template lwc:if={suggestion}>
+                    <p class="suggestion" role="status">{suggestion}</p>
+                </template>
+                <template lwc:if={clientFailed}>
+                    <p class="slds-text-color_error slds-m-top_x-small">
+                        This file does not match "{title}". Fix it, or open the right type from the Dashboard, then choose the file again.
+                    </p>
+                    <lightning-button
+                        class="slds-m-top_x-small"
+                        label="Choose another file"
+                        variant="neutral"
+                        onclick={handleChooseAnother}
+                    ></lightning-button>
+                </template>
+            </template>
+        </div>
+
+        <template lwc:if={clientPassed}>
+            <p class="slds-text-title slds-m-top_small">{previewNote}</p>
+            <lightning-datatable
+                key-field="id"
+                data={previewRows}
+                columns={previewColumns}
+                hide-checkbox-column
+                max-column-width="260"
+            ></lightning-datatable>
+        </template>
+
+        <h3 class="step-heading"><span class="step-num">3</span> Check, then load</h3>
+        <div class="action-row">
+            <lightning-button
+                label="Check with Salesforce"
+                variant="neutral"
+                disabled={checkDisabled}
+                onclick={handleCheck}
+            ></lightning-button>
+            <lightning-button
+                class="slds-m-left_small"
+                label="Load records"
+                variant="brand"
+                disabled={loadDisabled}
+                onclick={handleLoad}
+            ></lightning-button>
+            <template lwc:if={isBusy}>
+                <lightning-spinner alternative-text="Working" size="small"></lightning-spinner>
+            </template>
+        </div>
+        <template lwc:if={noFile}>
+            <p class="slds-text-color_weak slds-m-top_xx-small">Choose a file to enable the checks.</p>
+        </template>
+
+        <div aria-live="polite">
+            <template lwc:if={hasResult}>
+                <h3 class="step-heading">{resultTitle}</h3>
+                <div class="tile-row">
+                    <template for:each={tiles} for:item="t">
+                        <div key={t.key} class={t.cls}>
+                            <div class="tile-value">{t.value}</div>
+                            <div class="tile-label">{t.label}</div>
+                        </div>
+                    </template>
+                </div>
+                <template lwc:if={hasServerErrors}>
+                    <ul class="slds-text-color_error slds-m-top_small" role="alert">
+                        <template for:each={serverErrors} for:item="e">
+                            <li key={e}>{e}</li>
+                        </template>
+                    </ul>
+                </template>
+                <template lwc:if={hasServerWarnings}>
+                    <ul class="slds-text-color_weak slds-m-top_small">
+                        <template for:each={serverWarnings} for:item="w">
+                            <li key={w}>{w}</li>
+                        </template>
+                    </ul>
+                </template>
+                <p class="slds-m-top_small">{nextStepText}</p>
+                <template lwc:if={hasRowErrors}>
+                    <lightning-input
+                        class="slds-m-top_x-small"
+                        data-id="errorsOnly"
+                        type="checkbox"
+                        label="Show errors only"
+                        checked={errorsOnly}
+                        onchange={handleErrorsOnly}
+                    ></lightning-input>
+                </template>
+                <template lwc:if={hasResultRows}>
+                    <div class="result-table">
+                        <lightning-datatable
+                            key-field="rowNumber"
+                            data={resultRows}
+                            columns={resultColumns}
+                            hide-checkbox-column
+                        ></lightning-datatable>
+                    </div>
+                </template>
+            </template>
+        </div>
+    </div>
+</template>

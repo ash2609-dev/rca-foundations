@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Profile xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!--
+      The site's guest profile. Only the two Apex entry points the pages call. The classes call Revenue Cloud
+      through the RLM_RcaApi Named Credential (the principal access below) and write and read records in system mode;
+      the guest gets no object permission of its own.
+    -->
+    <classAccesses>
+        <apexClass>RLM_CfgController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>RLM_CfgCheckoutController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <externalCredentialPrincipalAccesses>
+        <enabled>true</enabled>
+        <externalCredentialPrincipal>RLM_MbpRcaCredential-RcaPrincipal</externalCredentialPrincipal>
+    </externalCredentialPrincipalAccesses>
+    <custom>true</custom>
+    <userLicense>Guest User License</userLicense>
+</Profile>

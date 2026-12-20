@@ -3,7 +3,7 @@
 > **Auto-generated** by `scripts/ai/generate_cci_reference.py` from `cumulusci.yml`.  
 > Do not edit manually — re-run the script after changing `cumulusci.yml`.
 
-**48 flows** across **5 groups**.
+**49 flows** across **5 groups**.
 
 ---
 
@@ -442,6 +442,26 @@ Create Self-Service Billing Portal community and optionally deploy site content.
 3. **task** `assign_permission_sets`  `when: project_config.project__custom__large_stx`
    - `api_names`: `['RLM_LargeSalesTransaction']`
 4. **task** `seed_large_deal_billing_treatment`  `when: project_config.project__custom__large_stx and project_config.project__custom__billing`
+
+---
+
+### `prepare_macbook_pro_demo`
+
+Opt-in MacBook Pro PROLED XDR demo. Not part of prepare_rlm_org. Needs a built org (standard price book, attribute schedule, constraints settings). Run refresh_all_decision_tables and rebuild_search_index afterwards.
+
+**Steps:**
+
+1. **task** `insert_mbp_pcm_data`
+2. **task** `insert_mbp_pricing_data`
+3. **task** `validate_cml`
+   - `data_dirs`: `datasets/constraints/mbp/MacBookPro`
+4. **task** `import_cml`
+   - `data_dir`: `datasets/constraints/mbp/MacBookPro`
+   - `dataset_dirs`: `datasets/sfdmu/mbp/en-US/mbp-pcm`
+5. **task** `manage_expression_sets`
+   - `operation`: `activate_versions`
+   - `version_full_names`: `MacBookPro_V1`
+6. **task** `deploy_post_mbp_loader`
 
 ---
 

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>68.0</apiVersion>
+    <description>One upload tab of the Product CSV Loader: choose a CSV for a fixed upload type, check it, dry-run it, then load it.</description>
+    <isExposed>false</isExposed>
+</LightningComponentBundle>

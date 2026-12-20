@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ExternalClientApplication xmlns="http://soap.sforce.com/2006/04/metadata">
+    <contactEmail>mbp-configurator-admin@example.com</contactEmail>
+    <description>Lets the MacBook configurator Apex call this org's Revenue Cloud APIs through a Named Credential (client credentials flow).</description>
+    <distributionState>Local</distributionState>
+    <isProtected>false</isProtected>
+    <label>RLM_MbpRcaClient</label>
+</ExternalClientApplication>
