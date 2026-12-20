@@ -25,10 +25,11 @@
                   "children": [
                     {
                       "attributes": {
-                        "heading": "Build your MacBook Pro",
+                        "productCode": "MBP-PROLED-XDR",
+                        "heading": "",
                         "thankYouPage": "Thank_You__c"
                       },
-                      "definition": "c:rlmMbpConfigurator",
+                      "definition": "c:rlmProductConfigurator",
                       "id": "5b1f6c0e-6d0a-4a41-9a53-0c2f4d3a7e11",
                       "type": "component"
                     }

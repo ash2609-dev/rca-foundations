@@ -1,7 +1,7 @@
 # post_mbp_configurator_site
 
 The "MacBook Configurator" Experience Cloud site (Build Your Own, LWR): its Home page holds the
-`c:rlmMbpConfigurator` component from `unpackaged/post_mbp_configurator`. Deploy that bundle first.
+`c:rlmProductConfigurator` component from `unpackaged/post_mbp_configurator`. Deploy that bundle first.
 
 - The site is **open to guests** (public access on the Home and Thank You pages) so a customer can order without an account. The guest profile in `profiles/` grants Apex access to the two controllers only. Read decision 3 of the feature doc before deploying.
 - Pages: Home (the configurator and checkout) and Thank You (`/thank-you?t=<token>`).

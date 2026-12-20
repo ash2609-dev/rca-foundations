@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Presentation settings for the product configurator page and the sales agents, one record per root product (matched on Product Code). Optional: a product without a record still works, with a title taken from the product name. Rules, options and prices are never stored here; they come from Revenue Cloud.</description>
+    <label>Configurator Profile</label>
+    <pluralLabel>Configurator Profiles</pluralLabel>
+    <visibility>Public</visibility>
+</CustomObject>

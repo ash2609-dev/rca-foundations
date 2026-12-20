@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!--
+      Access to the MacBook Pro configurator's Apex, and nothing else.
+
+      The classes reach Revenue Cloud through the RLM_RcaApi Named Credential, so what a visitor can do is decided by that
+      credential's identity, not by this set; the narrow system-mode reads of the cart quote are in RLM_CfgCartStore.
+      So this set needs no object or field access: the class grants are the whole permission. It grants no create,
+      edit, delete or read on any object. To let the same users use the Named Credential, also assign
+      RLM_MbpRcaApiAccess (unpackaged/post_mbp_configurator_auth).
+
+      Assign it to the people who preview the configurator in the org, to the Experience Cloud site users
+      (through their profile or a permission set group), and to the agent user the Agentforce action runs as.
+    -->
+    <classAccesses>
+        <apexClass>RLM_CfgProfile</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>RLM_AI_CfgDescribeAction</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>RLM_CfgController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>RLM_CfgService</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>RLM_CfgRcaClient</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>RLM_CfgCartStore</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>RLM_CfgCheckoutController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>RLM_CfgCheckoutService</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>RLM_CfgOrderEmail</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>RLM_AI_CfgPriceAction</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>RLM_AI_CfgCustomerAction</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>RLM_AI_CfgHoldQuoteAction</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>RLM_AI_CfgPlaceOrderAction</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <description>Use the product configurator (community page and AI agent actions): price a configuration and place an order. Runs against Revenue Cloud through a named credential. No object access is granted.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>RLM Product Configurator</label>
+</PermissionSet>

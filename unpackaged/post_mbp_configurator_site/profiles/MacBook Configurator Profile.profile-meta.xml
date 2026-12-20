@@ -6,11 +6,11 @@
       the guest gets no object permission of its own.
     -->
     <classAccesses>
-        <apexClass>RLM_MbpConfiguratorController</apexClass>
+        <apexClass>RLM_CfgController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
     <classAccesses>
-        <apexClass>RLM_MbpCheckoutController</apexClass>
+        <apexClass>RLM_CfgCheckoutController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
     <externalCredentialPrincipalAccesses>

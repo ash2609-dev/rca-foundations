@@ -27,7 +27,7 @@
                       "attributes": {
                         "homePage": "Home"
                       },
-                      "definition": "c:rlmMbpThankYou",
+                      "definition": "c:rlmOrderThankYou",
                       "id": "bcd5820a-0f09-4b51-bf2c-91149a98cad4",
                       "type": "component"
                     }

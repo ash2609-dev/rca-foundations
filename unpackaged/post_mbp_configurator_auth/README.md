@@ -32,5 +32,5 @@ After the deploy, in Setup:
 
 The credential sends no `scope` parameter: Salesforce rejects one on client credentials (`invalid_request: scope parameter not supported`); the app's own scope (`api`) applies.
 
-Check it with: `sf apex run` → `System.debug(RLM_MbpConfigService.getModel().total);` (expects the base price). A
+Check it with: `sf apex run` → `System.debug(RLM_CfgService.getModel().total);` (expects the base price). A
 `Revenue Cloud API … returned 401/403` message names the step that is missing.
